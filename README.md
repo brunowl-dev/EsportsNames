@@ -28,6 +28,14 @@
    - As tags passam a valer na próxima partida.
    - Os campeonatos mudam quando o dia avançar no jogo.
 
+Dá para ligar/desligar as tags e os nomes das ligas separadamente no editor.
+
+### Desinstalar
+
+As tags só existem na tela, mas os nomes das ligas ficam gravados no save. Antes de remover o mod:
+abra o editor → aba **Campeonatos** → **Restaurar nomes originais**, carregue o save no jogo
+(com o mod ainda ativo) e salve. Depois pode desativar/remover o mod.
+
 Os arquivos ficam em `%APPDATA%\TFM2EsportsNames\`.
 
 ---
@@ -52,6 +60,14 @@ Os arquivos ficam em `%APPDATA%\TFM2EsportsNames\`.
    - Tags apply from the next match.
    - Competition names change when the in-game day advances.
 
+Tags and league names can be turned on/off separately in the editor.
+
+### Uninstalling
+
+Tags only exist on screen, but league names are written into your save. Before removing the mod:
+open the editor → **Leagues** tab → **Restore original names**, load your save in game (with the
+mod still enabled) and save. Then you can disable/remove the mod.
+
 Files are stored in `%APPDATA%\TFM2EsportsNames\`.
 
 ---
@@ -75,6 +91,14 @@ Files are stored in `%APPDATA%\TFM2EsportsNames\`.
    - 태그는 다음 경기부터 적용됩니다.
    - 대회 이름은 게임 내 날짜가 넘어가면 바뀝니다.
 
+편집기에서 태그와 리그 이름을 각각 켜고 끌 수 있습니다.
+
+### 제거 방법
+
+태그는 화면에만 표시되지만, 리그 이름은 세이브에 저장됩니다. 모드를 제거하기 전에:
+편집기 → **대회** 탭 → **원래 이름으로 복원**을 누르고, 모드를 켠 상태로 게임에서 세이브를
+불러와 저장하세요. 그 다음 모드를 끄거나 제거하면 됩니다.
+
 파일은 `%APPDATA%\TFM2EsportsNames\`에 저장됩니다.
 
 ---
@@ -97,5 +121,12 @@ Files are stored in `%APPDATA%\TFM2EsportsNames\`.
    编辑器支持葡萄牙语、英语、韩语和中文（可在底部切换）。
    - 前缀从下一场比赛开始生效。
    - 赛事名称会在游戏内日期推进后更新。
+
+可在编辑器中分别开关战队前缀和联赛名称。
+
+### 卸载
+
+前缀只显示在画面上，但联赛名称会写入存档。卸载前：打开编辑器 → **赛事** 标签 →
+**恢复原始名称**，在模组仍启用的情况下进入游戏读取存档并保存。之后即可停用或删除模组。
 
 文件保存在 `%APPDATA%\TFM2EsportsNames\`。

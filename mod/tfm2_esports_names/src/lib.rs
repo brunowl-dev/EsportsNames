@@ -167,6 +167,9 @@ enum TagMode {
 struct Config {
     tag_mode: TagMode,
     probe_key: String,
+    /// leagues=off: devolve os nomes originais das ligas/torneios (guardados no
+    /// save em orig_comp_* / orig_full_*). É o "Restaurar" do editor.
+    leagues: bool,
 }
 
 fn load_config() -> Config {
@@ -178,7 +181,8 @@ fn load_config() -> Config {
         _ => TagMode::Ui,
     };
     let probe_key = ini.get("probe_key").cloned().unwrap_or_else(|| "F9".to_string());
-    Config { tag_mode, probe_key }
+    let leagues = !matches!(ini.get("leagues").map(|s| s.to_lowercase()).as_deref(), Some("off"));
+    Config { tag_mode, probe_key, leagues }
 }
 
 // ================================================================ time do atleta
@@ -483,7 +487,7 @@ fn load_config_cached(st: &mut ClientState) -> Config {
         st.cfg = Some(load_config());
     }
     match st.cfg.as_ref() {
-        Some(c) => Config { tag_mode: c.tag_mode, probe_key: c.probe_key.clone() },
+        Some(c) => Config { tag_mode: c.tag_mode, probe_key: c.probe_key.clone(), leagues: c.leagues },
         None => load_config(),
     }
 }
@@ -940,7 +944,8 @@ fn dump_ui(ctx: &mut StableClient<'_>, path: &str, depth: usize, s: &mut String)
 
 #[derive(Default)]
 struct ServerState {
-    comp_stamp: Option<SystemTime>,
+    /// (competitions.tsv, config.ini): reaplica quando qualquer um muda.
+    comp_stamp: (Option<SystemTime>, Option<SystemTime>),
     comp_applied_once: bool,
 }
 
@@ -1010,14 +1015,16 @@ impl Server {
 /// para o editor e aplica os nomes novos. Só reaplica quando competitions.tsv muda.
 fn apply_competitions(ctx: &mut StableServerCtx<'_>, st: &mut ServerState, force: bool) {
     let file = data_dir().join("competitions.tsv");
-    let stamp = file_stamp(&file);
+    let stamp = (file_stamp(&file), file_stamp(&data_dir().join("config.ini")));
     if !force && st.comp_applied_once && stamp == st.comp_stamp {
         return;
     }
     st.comp_stamp = stamp;
     st.comp_applied_once = true;
 
-    let map = competition_map(&read_tsv(&file));
+    // Ligas desligadas = mapa vazio: todo campeonato volta ao nome original.
+    let leagues_on = load_config().leagues;
+    let map = if leagues_on { competition_map(&read_tsv(&file)) } else { HashMap::new() };
     let mut scan = vec![];
     let mut changed = 0;
     let mut full_failed = 0;
@@ -1065,7 +1072,12 @@ fn apply_competitions(ctx: &mut StableServerCtx<'_>, st: &mut ServerState, force
         log_line(&format!("AVISO: o jogo recusou mudar full_name em {} campeonatos", full_failed));
     }
     let _ = write_tsv(&data_dir().join("scan_competitions.tsv"), "tipo\tid\tnome_original  (gerado pelo mod)", &scan);
-    log_line(&format!("campeonatos: {} encontrados, {} renomeados", scan.len(), changed));
+    log_line(&format!(
+        "campeonatos ({}): {} encontrados, {} alterados",
+        if leagues_on { "nomes reais" } else { "RESTAURANDO originais" },
+        scan.len(),
+        changed
+    ));
 }
 
 /// Renomeia os atletas com time para "TAG Nome" (só dos times em `only_teams`; vazio = todos).

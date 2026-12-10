@@ -170,6 +170,15 @@ namespace TFM2NamesEditor
             { "reload", new[] { "Recarregar scan", "Reload scan", "스캔 다시 불러오기", "重新读取扫描" } },
             { "open_dir", new[] { "Abrir pasta", "Open folder", "폴더 열기", "打开文件夹" } },
             { "tag_mode", new[] { "Modo das tags:", "Tag mode:", "태그 모드:", "前缀模式：" } },
+            { "tags_on", new[] { "Tags nos nicks (BP e partida)", "Team tags on player names (draft & match)", "선수 이름에 팀 태그 (밴픽·경기)", "选手名显示战队前缀（BP 与比赛）" } },
+            { "leagues_on", new[] { "Nomes reais das ligas", "Real league names", "실제 리그 이름 사용", "使用真实联赛名称" } },
+            { "restore_leagues", new[] { "Restaurar nomes originais", "Restore original names", "원래 이름으로 복원", "恢复原始名称" } },
+            { "restore_title", new[] { "Restaurar ligas", "Restore leagues", "리그 복원", "恢复联赛" } },
+            { "restore_msg", new[] {
+                "Pronto. Os nomes originais das ligas voltam quando você carregar o save (ou quando o tempo avançar no jogo). Depois disso, pode desinstalar o mod com segurança.",
+                "Done. The original league names come back when you load your save (or when time advances in game). After that, you can safely uninstall the mod.",
+                "완료. 세이브를 불러오거나 게임 내 시간이 흐르면 원래 리그 이름으로 돌아갑니다. 그 후에 모드를 안전하게 제거할 수 있습니다.",
+                "完成。读取存档（或游戏内时间推进）后，联赛会恢复原始名称。之后即可安全卸载模组。" } },
             { "language", new[] { "Idioma:", "Language:", "언어:", "语言：" } },
             { "kind_League", new[] { "Liga", "League", "리그", "联赛" } },
             { "kind_Tournament", new[] { "Torneio", "Tournament", "토너먼트", "杯赛" } },
@@ -236,7 +245,9 @@ namespace TFM2NamesEditor
         readonly DataGridView tagsGrid = new DataGridView();
         readonly DataGridView compGrid = new DataGridView();
         readonly TextBox search = new TextBox();
-        readonly ComboBox mode = new ComboBox();
+        readonly CheckBox tagsOn = new CheckBox { AutoSize = true, Margin = new Padding(12, 7, 3, 3) };
+        readonly CheckBox leaguesOn = new CheckBox { AutoSize = true, Margin = new Padding(3, 7, 3, 3) };
+        readonly Button restoreLeagues = new Button { AutoSize = true };
         readonly ComboBox lang = new ComboBox();
         readonly Label status = new Label();
 
@@ -249,7 +260,6 @@ namespace TFM2NamesEditor
         readonly Button save = new Button { AutoSize = true };
         readonly Button reload = new Button { AutoSize = true };
         readonly Button openDir = new Button { AutoSize = true };
-        readonly Label modeLabel = new Label { AutoSize = true, Margin = new Padding(12, 9, 3, 3) };
         readonly Label langLabel = new Label { AutoSize = true, Margin = new Padding(12, 9, 3, 3) };
         readonly Label aiNotice = new Label { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(12, 9, 3, 3) };
 
@@ -280,6 +290,8 @@ namespace TFM2NamesEditor
             topTags.Controls.Add(search);
             resetTags.Click += delegate { ResetTags(); };
             topTags.Controls.Add(resetTags);
+            tagsOn.CheckedChanged += delegate { tagsGrid.Enabled = tagsOn.Checked; };
+            topTags.Controls.Add(tagsOn);
 
             SetupGrid(tagsGrid);
             tagsGrid.Columns.Add(Col("team", true, 60));
@@ -292,7 +304,16 @@ namespace TFM2NamesEditor
             // ---- aba campeonatos
             var topComp = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4) };
             resetComp.Click += delegate { ResetCompetitions(); };
+            leaguesOn.CheckedChanged += delegate { compGrid.Enabled = leaguesOn.Checked; resetComp.Enabled = leaguesOn.Checked; };
+            restoreLeagues.Click += delegate
+            {
+                leaguesOn.Checked = false;
+                if (SaveAll())
+                    MessageBox.Show(this, L.S("restore_msg"), L.S("restore_title"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+            };
+            topComp.Controls.Add(leaguesOn);
             topComp.Controls.Add(resetComp);
+            topComp.Controls.Add(restoreLeagues);
             topComp.Controls.Add(blankHint);
 
             SetupGrid(compGrid);
@@ -308,9 +329,6 @@ namespace TFM2NamesEditor
             save.Click += delegate { SaveAll(); };
             reload.Click += delegate { LoadAll(); };
             openDir.Click += delegate { Directory.CreateDirectory(Files.Dir); System.Diagnostics.Process.Start(Files.Dir); };
-            mode.DropDownStyle = ComboBoxStyle.DropDownList;
-            mode.Items.AddRange(new object[] { "ui", "off" });
-            mode.Width = 80;
             lang.DropDownStyle = ComboBoxStyle.DropDownList;
             lang.Items.AddRange(L.Names);
             lang.Width = 100;
@@ -324,8 +342,6 @@ namespace TFM2NamesEditor
             bottom.Controls.Add(save);
             bottom.Controls.Add(reload);
             bottom.Controls.Add(openDir);
-            bottom.Controls.Add(modeLabel);
-            bottom.Controls.Add(mode);
             bottom.Controls.Add(langLabel);
             bottom.Controls.Add(lang);
             bottom.Controls.Add(aiNotice);
@@ -360,7 +376,9 @@ namespace TFM2NamesEditor
             save.Text = L.S("save");
             reload.Text = L.S("reload");
             openDir.Text = L.S("open_dir");
-            modeLabel.Text = L.S("tag_mode");
+            tagsOn.Text = L.S("tags_on");
+            leaguesOn.Text = L.S("leagues_on");
+            restoreLeagues.Text = L.S("restore_leagues");
             langLabel.Text = L.S("language");
             aiNotice.Text = L.S("ai_notice");
             // Tipo (Liga/Torneio): o valor cru fica no Tag da célula.
@@ -436,7 +454,12 @@ namespace TFM2NamesEditor
 
             var ini = Files.ReadIni();
             string m;
-            mode.SelectedItem = ini.TryGetValue("tag_mode", out m) && mode.Items.Contains(m.ToLowerInvariant()) ? m.ToLowerInvariant() : "ui";
+            tagsOn.Checked = !(ini.TryGetValue("tag_mode", out m) && m.Trim().ToLowerInvariant() == "off");
+            string lg;
+            leaguesOn.Checked = !(ini.TryGetValue("leagues", out lg) && lg.Trim().ToLowerInvariant() == "off");
+            tagsGrid.Enabled = tagsOn.Checked;
+            compGrid.Enabled = leaguesOn.Checked;
+            resetComp.Enabled = leaguesOn.Checked;
 
             int nTeams = teams.Count, nComp = compGrid.Rows.Count;
             if (nTeams == 0 && nComp == 0)
@@ -481,7 +504,8 @@ namespace TFM2NamesEditor
             SetStatus(delegate { return L.F("st_reset_comp", L.S("save")); });
         }
 
-        void SaveAll()
+        /// <summary>Grava tudo; false se alguma tag for inválida ou der erro.</summary>
+        bool SaveAll()
         {
             tagsGrid.EndEdit();
             compGrid.EndEdit();
@@ -500,7 +524,7 @@ namespace TFM2NamesEditor
             {
                 MessageBox.Show(this, L.S("bad_tags") + "\n\n" + string.Join("\n", bad.Take(15).ToArray()),
                     L.S("bad_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                return false;
             }
 
             var compRows = new List<string[]>();
@@ -518,14 +542,17 @@ namespace TFM2NamesEditor
                 if (!ini.TryGetValue("probe_key", out probe) || probe.Length == 0) probe = "F9";
                 File.WriteAllText(Files.P("config.ini"),
                     "# tag_mode: ui = tags só no ban/pick e na partida (padrão) | off = sem tags\n" +
+                    "# leagues: on = nomes reais das ligas | off = devolve os nomes originais\n" +
                     "# lang: pt | en | ko | zh (idioma do editor)\n" +
-                    "tag_mode=" + mode.SelectedItem + "\nprobe_key=" + probe + "\nlang=" + L.Lang + "\n", new UTF8Encoding(false));
+                    "tag_mode=" + (tagsOn.Checked ? "ui" : "off") + "\nleagues=" + (leaguesOn.Checked ? "on" : "off") + "\nprobe_key=" + probe + "\nlang=" + L.Lang + "\n", new UTF8Encoding(false));
                 foreach (DataGridViewRow row in tagsGrid.Rows) row.Cells["tag"].Style.ForeColor = Color.Black;
                 SetStatus(delegate { return L.S("st_saved"); });
+                return true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show(this, L.F("save_error", Files.Dir) + "\n\n" + ex.Message, L.S("error_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return false;
             }
         }
     }

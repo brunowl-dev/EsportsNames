@@ -97,6 +97,11 @@ Confirmado pelo F9 no jogo (save com database customizada, 120 times, 1185 atlet
 - **Objetivos/torres**: chaves `match.log.blue_*`/`red_*` (`"<#cor>Blue Team<> has slain Serpen!"`,
   `"...'s turret has been destroyed!"`): o trecho colorido vira o nome COMPLETO do time (pedido
   do autor; nas kills de jogador é a tag).
+- **Liga/desliga e restauração**: `config.ini` tem `tag_mode=ui|off` e `leagues=on|off`. Com
+  `leagues=off` o servidor devolve `name`/`full_name` originais (de `orig_comp_*`/`orig_full_*`) ao
+  carregar o save ou quando config.ini/competitions.tsv mudam (checado no tick). O editor tem as duas
+  caixas e o botão "Restaurar nomes originais" (= desmarca ligas + salva). Times/atletas nunca são
+  gravados no save no modo `ui`, então não há o que restaurar deles.
 - **Chat da partida** (`ingame.chat_list`): o autor quer SEM tag.
 
 Ainda abertos:
