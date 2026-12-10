@@ -1,8 +1,4 @@
-# Texto da página do Workshop (copiar e colar no Steam)
-
-Título: **Esports Names | Team Tags & Real Leagues**
-
----
+MOD FEITO POR UM BRASILEIRO!
 
 [b]English[/b]
 Brings the esports broadcast feel to Teamfight Manager 2.
@@ -19,6 +15,8 @@ Brings the esports broadcast feel to Teamfight Manager 2.
 [b]Uninstall[/b]: in the editor click "Restore original names", load your save with the mod enabled and save the game; then disable the mod. Player and team names are never written to your save.
 
 Known limitation: the names above the characters on the battlefield are drawn by the game from its own copy and do not get the tag.
+
+[b]Shout-out to the Team Samoyed devs:[/b] it would be awesome to have a [b]team tag field in the team attributes of the database[/b] (e.g. "CLD" for "Claude Esports"), used by the game itself for player names in champion select and in the match. That way the tag would also show on the names above the characters, which a mod can't reach today. Thanks for the game and for the mod support!
 
 All code was written by Claude Opus (Anthropic AI). Source: https://github.com/brunowl-dev/EsportsNames
 
@@ -40,6 +38,8 @@ Deixa o Teamfight Manager 2 com cara de transmissão de esports.
 
 Limitação: os nomes em cima dos bonecos no campo são desenhados pelo jogo a partir de uma cópia própria e ficam sem tag.
 
+[b]Salve para os devs da Team Samoyed:[/b] seria demais ter um [b]campo de tag do time nos atributos da database[/b] (ex.: "CLD" para "Claude Esports"), usado pelo próprio jogo nos nicks da seleção de campeões e da partida. Assim a tag apareceria também nos nicks em cima dos bonecos, que hoje um mod não consegue alcançar. Valeu pelo jogo e pelo suporte a mods!
+
 Todo o código foi escrito pelo Claude Opus (IA da Anthropic).
 
 ---
@@ -60,6 +60,8 @@ Teamfight Manager 2에 e스포츠 중계 느낌을 더합니다.
 
 제한 사항: 경기장 캐릭터 위의 이름은 게임이 자체 사본으로 그리기 때문에 태그가 붙지 않습니다.
 
+[b]Team Samoyed 개발자분들께:[/b] 데이터베이스의 [b]팀 속성에 팀 태그 항목[/b](예: "Claude Esports"의 "CLD")을 추가해서 게임이 밴픽과 경기 중 선수 이름에 직접 사용해 주시면 정말 좋겠습니다. 그러면 지금은 모드로 바꿀 수 없는 캐릭터 머리 위 이름에도 태그가 표시됩니다. 멋진 게임과 모드 지원에 감사드립니다!
+
 모든 코드는 Claude Opus(Anthropic AI)가 작성했습니다.
 
 ---
@@ -79,5 +81,7 @@ Teamfight Manager 2에 e스포츠 중계 느낌을 더합니다.
 [b]卸载[/b]：在编辑器中点击"恢复原始名称"，启用模组载入存档并保存，然后停用模组。选手和战队名称不会写入存档。
 
 已知限制：赛场上角色头顶的名字由游戏用自己的副本绘制，不会显示简称。
+
+[b]致 Team Samoyed 开发者：[/b]希望能在数据库的[b]战队属性中加入战队简称字段[/b]（例如 "Claude Esports" 的 "CLD"），由游戏本身在禁选和比赛中的选手名字上使用。这样角色头顶的名字也能显示简称，而这是目前模组无法做到的。感谢你们的游戏和对模组的支持！
 
 所有代码均由 Claude Opus（Anthropic AI）编写。
