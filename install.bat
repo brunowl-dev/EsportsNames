@@ -27,4 +27,5 @@ if not exist "%DEST%" mkdir "%DEST%"
 copy /y "mod\tfm2_esports_names\target\release\tfm2_esports_names.dll" "%DEST%\" >nul || exit /b 1
 copy /y "mod\tfm2_esports_names\mod.mod_info" "%DEST%\" >nul || exit /b 1
 copy /y "mod\tfm2_esports_names\TFM2NamesEditor.exe" "%DEST%\" >nul || exit /b 1
+copy /y "mod\tfm2_esports_names\preview.png" "%DEST%\" >nul || exit /b 1
 echo Instalado em "%DEST%".

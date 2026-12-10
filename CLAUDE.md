@@ -107,7 +107,7 @@ Confirmado pelo F9 no jogo (save com database customizada, 120 times, 1185 atlet
   `i18n(full_name original)`); o editor mostra esse nome e usa o interno (no `Tag` da célula) como
   chave em `competitions.tsv`. Só o cliente tem `i18n`.
 - **Publicação**: no TFM2ModUploader, escolher a pasta INSTALADA (`<jogo>\mods\tfm2_esports_names`,
-  3 arquivos), não a pasta do código (tem `target/` com caminhos da máquina). Texto do Workshop em
+  4 arquivos, com `preview.png`, que é a imagem do Workshop), não a pasta do código (tem `target/` com caminhos da máquina). Texto do Workshop em
   `WORKSHOP.md`. Os binários foram conferidos: sem caminhos absolutos nem dados pessoais.
 
 Ainda abertos:
