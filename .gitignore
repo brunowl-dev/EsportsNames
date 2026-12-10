@@ -1,0 +1,4 @@
+target/
+mod/mod-api-stable/
+*.exe
+*.tmp

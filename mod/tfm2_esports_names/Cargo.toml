@@ -1,0 +1,15 @@
+[package]
+name = "tfm2_esports_names"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Pasta copiada de <jogo>/mod-sdk-stable/mod-api-stable (o uploader também a coloca aqui).
+mod-api-stable = { path = "../mod-api-stable" }
+
+[profile.release]
+opt-level = 3
+lto = true
