@@ -60,7 +60,11 @@ static KILLS: Mutex<Vec<KillEntry>> = Mutex::new(Vec::new());
 static SIM_TICK: Mutex<usize> = Mutex::new(0);
 
 #[derive(Default)]
-struct KillWatcher;
+struct KillWatcher {
+    /// (quantidade, último abate) da última leitura: o kill log só é relido
+    /// inteiro quando muda. Reler todo tick deixava "simular o resto" ~3 s mais lento.
+    last: Mutex<Option<(usize, usize, usize, u32, u32)>>,
+}
 
 fn is_screen_sim(sim: &StableSim<'_>) -> bool {
     sim.sim_origin().map_or(false, |o| {
@@ -76,6 +80,7 @@ impl StableMatchHook for KillWatcher {
         if is_screen_sim(sim) {
             lock_or_inner(&KILLS).clear();
             *lock_or_inner(&SIM_TICK) = 0;
+            *lock_or_inner(&self.last) = None;
         }
     }
 
@@ -84,8 +89,21 @@ impl StableMatchHook for KillWatcher {
             return;
         }
         *lock_or_inner(&SIM_TICK) = sim.tick();
-        // O kill log guarda só os últimos abates; copia os que ainda não temos.
+        // O kill log guarda só os últimos abates; copia os que ainda não temos,
+        // mas só quando a quantidade ou o último abate mudou (2 chamadas por tick).
         let count = sim.kill_log_count();
+        if count == 0 {
+            return;
+        }
+        let Some(lastk) = sim.kill_log_at(count - 1) else { return };
+        let sig = (count, lastk.tick, lastk.killer_team, lastk.killer_position, lastk.killed_position);
+        {
+            let mut last = lock_or_inner(&self.last);
+            if *last == Some(sig) {
+                return;
+            }
+            *last = Some(sig);
+        }
         let mut kills = lock_or_inner(&KILLS);
         for i in 0..count {
             let Some(k) = sim.kill_log_at(i) else { continue };
@@ -136,7 +154,13 @@ enum TagMode {
     /// Reescreve os textos (labels) da tela da partida. Não toca no save.
     Ui,
     /// Renomeia os atletas no servidor ao entrar na partida e restaura ao sair.
+    /// NÃO funciona: o jogo copia os nomes ao montar a partida, antes do BP.
     Record,
+    /// EXPERIMENTAL, NÃO FUNCIONA (fora do editor): renomeia os atletas no save na
+    /// escalação e restaura ao voltar ao gerenciamento. A tela usa uma cópia dos
+    /// dados sincronizada com atraso: BP/partida saíram sem tag e o gerenciamento
+    /// mostrou as tags depois da partida até o dia avançar.
+    Early,
     Off,
 }
 
@@ -149,6 +173,7 @@ fn load_config() -> Config {
     let ini = std::fs::read_to_string(data_dir().join("config.ini")).map(|t| parse_ini(&t)).unwrap_or_default();
     let tag_mode = match ini.get("tag_mode").map(|s| s.to_lowercase()).as_deref() {
         Some("record") => TagMode::Record,
+        Some("early") => TagMode::Early,
         Some("off") => TagMode::Off,
         _ => TagMode::Ui,
     };
@@ -223,6 +248,8 @@ fn parse_id_list(json: &str) -> Vec<usize> {
 #[derive(Default)]
 struct ClientState {
     in_match: bool,
+    /// Modo early: nomes do save estão marcados (da escalação até voltar ao gerenciamento).
+    early_active: bool,
     scene: Option<ClientSceneKindV1>,
     last_scan: Option<Instant>,
     last_label_refresh: Option<Instant>,
@@ -328,11 +355,124 @@ impl StableExtension for Client {
             }
         }
 
+        // Modo early: liga na escalação, desliga ao voltar ao gerenciamento (ou se o
+        // modo for trocado no meio).
+        let early_window = cfg.tag_mode == TagMode::Early && in_early_window(scene);
+        if early_window != st.early_active {
+            st.early_active = early_window;
+            if early_window {
+                let teams = todays_match_teams(ctx);
+                if teams.is_empty() {
+                    log_line("modo early: partida de hoje não encontrada; nenhum nome marcado");
+                } else {
+                    log_line(&format!("modo early: marcando nomes dos times {:?}", teams));
+                    let payload: Vec<String> = teams.iter().map(|t| t.to_string()).collect();
+                    ctx.send_command("tags_on", payload.join("\n").as_bytes());
+                }
+            } else {
+                // Os times da partida vão junto para a checagem de sujeira no servidor.
+                let payload = st.match_teams.join("\n");
+                log_line(&format!("modo early: restaurando nomes (times {:?})", st.match_teams));
+                ctx.send_command("tags_off", payload.as_bytes());
+            }
+        }
+
         if now_match && cfg.tag_mode == TagMode::Ui {
             // Todo frame: são só ~40 (BP) / ~60 (partida) labels e o cache é barato.
             // Se o jogo reescrever o texto a cada frame, assim a tag não pisca.
             rewrite_labels(ctx, &mut st);
+        } else if now_match && cfg.tag_mode == TagMode::Early {
+            // Os nomes já vêm marcados do save; reescrever daria "EIN EIN Sinatra".
+            // Só descobre os times (para a checagem) e troca "Blue/Red Team" nas
+            // mensagens de objetivo/torre.
+            if st.last_label_refresh.map_or(true, |t| t.elapsed() > Duration::from_millis(2000)) {
+                st.last_label_refresh = Some(Instant::now());
+                refresh_match_teams_early(ctx, &mut st);
+            }
+            if matches!(st.scene, Some(ClientSceneKindV1::InGame)) {
+                if let Some(key) = ctx.ui_text(KILL_LABEL) {
+                    if key.starts_with('#') && (key.contains("match.log.blue_") || key.contains("match.log.red_")) {
+                        rewrite_team_message(ctx, &mut st, &key);
+                    }
+                }
+            }
         }
+    }
+}
+
+/// Cenas em que o modo early mantém os nomes marcados: da escalação até o fim
+/// das telas pós-partida (vários sets de uma série não restauram no meio).
+fn in_early_window(scene: Option<ClientSceneKindV1>) -> bool {
+    use ClientSceneKindV1::*;
+    matches!(
+        scene,
+        Some(Lineup)
+            | Some(StadiumEntrance)
+            | Some(Match)
+            | Some(InGame)
+            | Some(MatchResult)
+            | Some(LockerRoom)
+            | Some(ChampionshipCelebration)
+            | Some(AwardsCeremony)
+            | Some(SetFeedback)
+            | Some(MvpHighlight)
+    )
+}
+
+/// Times (ids) da(s) partida(s) de HOJE do time do jogador, lidos dos registros
+/// MatchNormal/MatchPractice: `date` ("2026-07-21T11:00:00") e `team1`/`team2`
+/// (`{"Normal": 42}`; `{"WinnerOf": ...}` ainda não definido é ignorado).
+fn todays_match_teams(ctx: &mut StableClient<'_>) -> Vec<usize> {
+    let t0 = Instant::now();
+    let Some(me) = ctx.player_team_id() else { return vec![] };
+    let Some((y, m, d)) = ctx.game_date() else { return vec![] };
+    let today = format!("{:04}-{:02}-{:02}", y, m, d);
+    let mut teams = vec![];
+    let mut matches = 0;
+    for kind in [RecordKindV1::MatchPractice, RecordKindV1::MatchNormal] {
+        for id in ctx.record_ids(kind) {
+            let Some(date) = ctx.record_get_string(kind, id, "date") else { continue };
+            if !date.starts_with(&today) {
+                continue;
+            }
+            let t1 = ctx.record_get_i64(kind, id, "team1.Normal");
+            let t2 = ctx.record_get_i64(kind, id, "team2.Normal");
+            if t1 != Some(me as i64) && t2 != Some(me as i64) {
+                continue;
+            }
+            matches += 1;
+            for t in [t1, t2].into_iter().flatten() {
+                if t >= 0 && !teams.contains(&(t as usize)) {
+                    teams.push(t as usize);
+                }
+            }
+        }
+    }
+    log_line(&format!(
+        "partida de hoje ({}): {} partida(s) do time {}, times {:?} ({} ms)",
+        today,
+        matches,
+        me,
+        teams,
+        t0.elapsed().as_millis()
+    ));
+    teams
+}
+
+/// No modo early os nomes dos times continuam normais: só registra quais são.
+fn refresh_match_teams_early(ctx: &mut StableClient<'_>, st: &mut ClientState) {
+    let mut found: Vec<String> = vec![];
+    for p in MATCH_TEAM_LABELS {
+        if let Some(t) = ctx.ui_text(p) {
+            let t = t.trim().to_string();
+            if !t.is_empty() && st.team_tags.contains_key(&t) && !found.contains(&t) {
+                found.push(t);
+            }
+        }
+    }
+    if !found.is_empty() && found != st.match_teams {
+        log_line(&format!("times da partida: {:?}", found));
+        st.match_teams = found;
     }
 }
 
@@ -832,11 +972,24 @@ impl StableServerExtension for Server {
     fn handle_command(&self, ctx: &mut StableServerCtx<'_>, cmd: &StableCommand<'_>) -> CommandResultV1 {
         match cmd.command {
             "tags_on" => {
-                tag_athletes(ctx);
+                // Payload = ids dos times (um por linha). Vazio = todos (modo record antigo).
+                let only: Vec<usize> = String::from_utf8_lossy(cmd.payload)
+                    .lines()
+                    .filter_map(|l| l.trim().parse().ok())
+                    .collect();
+                tag_athletes(ctx, &only);
                 CommandResultV1::Handled
             }
             "tags_off" => {
                 restore_athletes(ctx);
+                let teams: Vec<String> = String::from_utf8_lossy(cmd.payload)
+                    .lines()
+                    .map(|l| l.trim().to_string())
+                    .filter(|l| !l.is_empty())
+                    .collect();
+                if !teams.is_empty() {
+                    contamination_check(ctx, &teams);
+                }
                 CommandResultV1::Handled
             }
             _ => CommandResultV1::Pass,
@@ -915,8 +1068,8 @@ fn apply_competitions(ctx: &mut StableServerCtx<'_>, st: &mut ServerState, force
     log_line(&format!("campeonatos: {} encontrados, {} renomeados", scan.len(), changed));
 }
 
-/// Modo record: renomeia TODOS os atletas com time para "TAG Nome".
-fn tag_athletes(ctx: &mut StableServerCtx<'_>) {
+/// Renomeia os atletas com time para "TAG Nome" (só dos times em `only_teams`; vazio = todos).
+fn tag_athletes(ctx: &mut StableServerCtx<'_>, only_teams: &[usize]) {
     let t0 = Instant::now();
     let tags = parse_tags(&read_tsv(&data_dir().join("tags.tsv")));
     let mut team_tag = HashMap::new();
@@ -932,6 +1085,9 @@ fn tag_athletes(ctx: &mut StableServerCtx<'_>) {
             .iter()
             .find_map(|p| ctx.athlete_get_i64(aid, p).filter(|v| *v >= 0));
         let Some(tid) = tid else { continue };
+        if !only_teams.is_empty() && !only_teams.contains(&(tid as usize)) {
+            continue;
+        }
         let Some(tag) = team_tag.get(&(tid as usize)) else { continue };
         let key = format!("{}{}", KEY_ORIG_ATH, aid);
         if ctx.save_contains_key(&key) {
@@ -945,6 +1101,61 @@ fn tag_athletes(ctx: &mut StableServerCtx<'_>) {
         }
     }
     log_line(&format!("modo record: {} atletas marcados ({} ms)", n, t0.elapsed().as_millis()));
+}
+
+/// Depois de restaurar: procura "TAG " (tag dos times da partida seguida de
+/// espaço, começando palavra) nos registros que o jogo pode ter gravado com os
+/// nomes marcados (times/notícias, últimas partidas e replays). Só registra no log.
+fn contamination_check(ctx: &mut StableServerCtx<'_>, teams: &[String]) {
+    let t0 = Instant::now();
+    let tags = parse_tags(&read_tsv(&data_dir().join("tags.tsv")));
+    let needles: Vec<String> = teams.iter().map(|t| format!("{} ", tag_for_team(t, &tags))).collect();
+    let mut docs: Vec<(String, String)> = vec![];
+    for tid in ctx.record_ids(RecordKindV1::Team) {
+        if let Some(d) = ctx.team_get_json(tid, "") {
+            docs.push((format!("Team #{}", tid), d));
+        }
+    }
+    for (label, kind) in [
+        ("MatchNormal", RecordKindV1::MatchNormal),
+        ("MatchPractice", RecordKindV1::MatchPractice),
+        ("MatchReplay", RecordKindV1::MatchReplay),
+    ] {
+        let mut ids = ctx.record_ids(kind);
+        ids.sort_unstable();
+        for id in ids.into_iter().rev().take(5) {
+            if let Some(d) = ctx.record_get_json(kind, id, "") {
+                docs.push((format!("{} #{}", label, id), d));
+            }
+        }
+    }
+    let mut hits = 0;
+    for (label, d) in &docs {
+        for n in &needles {
+            let mut from = 0;
+            while let Some(pos) = d[from..].find(n.as_str()) {
+                let at = from + pos;
+                from = at + n.len();
+                let starts_word = d[..at].chars().last().map_or(true, |c| !c.is_alphanumeric());
+                if !starts_word {
+                    continue;
+                }
+                hits += 1;
+                if hits <= 20 {
+                    let a = d[..at].char_indices().rev().nth(60).map_or(0, |(i, _)| i);
+                    let b = d[at..].char_indices().nth(80).map_or(d.len(), |(i, _)| at + i);
+                    log_line(&format!("SUJEIRA? {} ...{}...", label, &d[a..b]));
+                }
+            }
+        }
+    }
+    log_line(&format!(
+        "checagem de sujeira: {} ocorrências de {:?} em {} registros ({} ms)",
+        hits,
+        needles,
+        docs.len(),
+        t0.elapsed().as_millis()
+    ));
 }
 
 fn restore_athletes(ctx: &mut StableServerCtx<'_>) {

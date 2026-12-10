@@ -101,11 +101,12 @@ Confirmado pelo F9 no jogo (save com database customizada, 120 times, 1185 atlet
 Ainda abertos:
 
 - Confirmar que a mensagem de kill montada aparece certa (nomes, lado, ícones no lugar).
-- **Nicks em cima dos bonecos**: desenhados pelo jogo a partir da cópia feita ao montar a partida.
-  Única via conhecida: renomear no save ANTES disso (experimental, arriscado: tag fora do BP/partida,
-  pode sujar notícias/histórico, e nomes ficam marcados se o mod for desativado no meio). O log agora
-  grava as trocas de cena (`cena: X -> Y`) e o F9 mostra o último registro de partida/replay, para
-  achar o ponto certo.
+- **Nicks em cima dos bonecos: sem solução (decidido deixar como está).** O jogo desenha a partir
+  de uma cópia dos dados no CLIENTE, que só sincroniza com o servidor em certos momentos (fim da
+  partida, virada do dia). Testado `tag_mode=early` (renomear os 2 times no save ao entrar na
+  escalação, achando a partida de hoje em `MatchNormal/MatchPractice` por `date` + `team1/2.Normal`):
+  BP/partida sem tag, e o gerenciamento mostrou as tags depois da partida até o dia virar.
+  Checagem de sujeira: 0 ocorrências. O modo ficou no código mas fora do editor.
 - O editor mostra o nome interno (`TACK`) na coluna "Nome no jogo".
 
 ## Como testar (loop)

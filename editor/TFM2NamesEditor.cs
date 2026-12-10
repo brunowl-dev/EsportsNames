@@ -306,7 +306,7 @@ namespace TFM2NamesEditor
             reload.Click += delegate { LoadAll(); };
             openDir.Click += delegate { Directory.CreateDirectory(Files.Dir); System.Diagnostics.Process.Start(Files.Dir); };
             mode.DropDownStyle = ComboBoxStyle.DropDownList;
-            mode.Items.AddRange(new object[] { "ui", "record", "off" });
+            mode.Items.AddRange(new object[] { "ui", "off" });
             mode.Width = 80;
             lang.DropDownStyle = ComboBoxStyle.DropDownList;
             lang.Items.AddRange(L.Names);
@@ -513,7 +513,7 @@ namespace TFM2NamesEditor
                 string probe;
                 if (!ini.TryGetValue("probe_key", out probe) || probe.Length == 0) probe = "F9";
                 File.WriteAllText(Files.P("config.ini"),
-                    "# tag_mode: ui = troca o texto só no ban/pick e na partida | record = renomeia os atletas no ban/pick e na partida | off\n" +
+                    "# tag_mode: ui = tags só no ban/pick e na partida (padrão) | off = sem tags\n" +
                     "# lang: pt | en | ko | zh (idioma do editor)\n" +
                     "tag_mode=" + mode.SelectedItem + "\nprobe_key=" + probe + "\nlang=" + L.Lang + "\n", new UTF8Encoding(false));
                 foreach (DataGridViewRow row in tagsGrid.Rows) row.Cells["tag"].Style.ForeColor = Color.Black;
