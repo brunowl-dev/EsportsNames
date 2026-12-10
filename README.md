@@ -15,7 +15,7 @@
 
 - **Tags nos nicks na seleção de campeões e na partida**: `CLD Player`, `T1 Faker`. No resto do jogo
   (gerenciamento, elenco etc.) os nomes continuam normais. Funciona com qualquer database, porque o
-  mod escaneia o seu save. A tag padrão são as 3 primeiras letras do time, e dá para trocar todas.
+  mod escaneia o seu save. A tag padrão são as 4 primeiras letras do time (1 a 4 caracteres), e dá para trocar todas.
 - **Campeonatos com nome real**: KR DIV 1 → LCK, CN DIV 1 → LPL, SA DIV 1 → CBLOL,
   SA DIV 2 → Circuitão, Masters → Mid-Season Invitational, Champions → Worlds…
 
@@ -38,7 +38,7 @@ Os arquivos ficam em `%APPDATA%\TFM2EsportsNames\`.
 
 - **Team tags on player names during champion select and matches**: `CLD Player`, `T1 Faker`.
   Everywhere else (management, roster, etc.) names stay unchanged. Works with any database: the
-  mod scans your save. The default tag is the first 3 letters of the team name, and every tag can
+  mod scans your save. The default tag is the first 4 letters of the team name (1 to 4 characters), and every tag can
   be changed.
 - **Real league names**: KR DIV 1 → LCK, CN DIV 1 → LPL, SA DIV 1 → CBLOL,
   SA DIV 2 → Circuitão, Masters → Mid-Season Invitational, Champions → Worlds…
@@ -62,7 +62,7 @@ Files are stored in `%APPDATA%\TFM2EsportsNames\`.
 
 - **밴픽과 경기 중 선수 이름에 팀 태그 표시**: `CLD Player`, `T1 Faker`. 그 외 화면(구단 관리,
   로스터 등)에서는 원래 이름 그대로입니다. 모드가 세이브 파일을 스캔하므로 어떤 데이터베이스에서도
-  작동합니다. 기본 태그는 팀 이름의 앞 3글자이며, 모든 태그를 바꿀 수 있습니다.
+  작동합니다. 기본 태그는 팀 이름의 앞 4글자(1~4자)이며, 모든 태그를 바꿀 수 있습니다.
 - **실제 리그 이름**: KR DIV 1 → LCK, CN DIV 1 → LPL, SA DIV 1 → CBLOL,
   SA DIV 2 → Circuitão, Masters → Mid-Season Invitational, Champions → Worlds…
 
@@ -84,7 +84,7 @@ Files are stored in `%APPDATA%\TFM2EsportsNames\`.
 **战队前缀与真实联赛名称。**
 
 - **在 BP（选英雄）和比赛中，选手名前显示战队前缀**：`CLD Player`、`T1 Faker`。其他界面（经营、
-  阵容等）保持原名。模组会扫描你的存档，因此适用于任何数据库。默认前缀为战队名的前 3 个字母，
+  阵容等）保持原名。模组会扫描你的存档，因此适用于任何数据库。默认前缀为战队名的前 4 个字母（1 到 4 个字符），
   所有前缀都可以修改。
 - **真实联赛名称**：KR DIV 1 → LCK，CN DIV 1 → LPL，SA DIV 1 → CBLOL，
   SA DIV 2 → Circuitão，Masters → Mid-Season Invitational，Champions → Worlds……

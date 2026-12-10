@@ -7,8 +7,9 @@ https://github.com/teamsamoyed/TeamfightManager2Mod (ler `docs/stable-api-refere
 ## O que o mod faz (requisitos do autor)
 
 1. **Tags de time nos nicks**: `CLD Player`. Vale para **todos os times**.
-   - Tag padrão = 3 primeiras letras/dígitos do nome do time, maiúsculas (`CLAUDE` → `CLA`).
-   - O jogador troca a tag no editor (1 a 3 caracteres).
+   - Tag padrão = 4 primeiras letras/dígitos do nome do time, maiúsculas (`CLAUDE` → `CLAU`).
+   - O jogador troca a tag no editor (1 a 4 caracteres; `MAX_TAG` em `core.rs`). O editor só grava
+     em `tags.tsv` as tags diferentes da padrão.
    - **Só na seleção de campeões (ban/pick) e na partida.** Gerenciamento, elenco, resultado etc.
      ficam com o nome normal.
    - Tem que funcionar com **qualquer database**: o mod escaneia o save, não tem lista fixa.

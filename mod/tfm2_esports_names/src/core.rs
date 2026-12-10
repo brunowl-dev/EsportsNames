@@ -80,22 +80,25 @@ pub fn parse_ini(text: &str) -> HashMap<String, String> {
 
 // ---------------------------------------------------------------- tags
 
-/// Tag padrão: as 3 primeiras letras/dígitos do nome do time, em maiúsculas.
-/// "CLAUDE" -> "CLA", "paiN Gaming" -> "PAI", "Ei Nerd Esports" -> "EIN".
+/// Tamanho máximo da tag (a Riot hoje aceita 4: "NERD"; antes eram 3).
+pub const MAX_TAG: usize = 4;
+
+/// Tag padrão: as 4 primeiras letras/dígitos do nome do time, em maiúsculas.
+/// "CLAUDE" -> "CLAU", "paiN Gaming" -> "PAIN", "Ei Nerd Esports" -> "EINE".
 pub fn default_tag(team_name: &str) -> String {
     team_name
         .chars()
         .filter(|c| c.is_alphanumeric())
-        .take(3)
+        .take(MAX_TAG)
         .flat_map(|c| c.to_uppercase())
         .collect()
 }
 
-/// Tag válida: 1 a 3 caracteres, sem espaço/TAB.
+/// Tag válida: 1 a MAX_TAG caracteres, sem espaço/TAB.
 pub fn sanitize_tag(tag: &str) -> Option<String> {
     let t: String = tag.trim().chars().filter(|c| !c.is_whitespace()).collect();
     let n = t.chars().count();
-    if (1..=3).contains(&n) { Some(t) } else { None }
+    if (1..=MAX_TAG).contains(&n) { Some(t) } else { None }
 }
 
 /// tags.tsv -> mapa nome_do_time -> TAG
@@ -256,17 +259,19 @@ mod tests {
 
     #[test]
     fn default_tags() {
-        assert_eq!(default_tag("CLAUDE"), "CLA");
-        assert_eq!(default_tag("paiN Gaming"), "PAI");
-        assert_eq!(default_tag("Ei Nerd Esports"), "EIN");
+        assert_eq!(default_tag("CLAUDE"), "CLAU");
+        assert_eq!(default_tag("paiN Gaming"), "PAIN");
+        assert_eq!(default_tag("Ei Nerd Esports"), "EINE");
         assert_eq!(default_tag("T1"), "T1");
+        assert_eq!(default_tag("G2"), "G2");
     }
 
     #[test]
     fn sanitize() {
         assert_eq!(sanitize_tag(" CLD "), Some("CLD".into()));
         assert_eq!(sanitize_tag("T1"), Some("T1".into()));
-        assert_eq!(sanitize_tag("ABCD"), None);
+        assert_eq!(sanitize_tag("NERD"), Some("NERD".into()));
+        assert_eq!(sanitize_tag("ABCDE"), None);
         assert_eq!(sanitize_tag(""), None);
     }
 

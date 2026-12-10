@@ -82,13 +82,16 @@ namespace TFM2NamesEditor
     static class Rules
     {
         // Mesma regra do mod (core.rs: default_tag).
+        // Mesmo limite do mod (core.rs: MAX_TAG).
+        public const int MaxTag = 4;
+
         public static string DefaultTag(string team)
         {
             var sb = new StringBuilder();
             foreach (char c in team)
             {
                 if (char.IsLetterOrDigit(c)) sb.Append(char.ToUpperInvariant(c));
-                if (sb.Length == 3) break;
+                if (sb.Length == MaxTag) break;
             }
             return sb.ToString();
         }
@@ -96,7 +99,7 @@ namespace TFM2NamesEditor
         public static bool ValidTag(string t)
         {
             t = (t ?? "").Trim();
-            return t.Length >= 1 && t.Length <= 3 && !t.Any(c => char.IsWhiteSpace(c));
+            return t.Length >= 1 && t.Length <= MaxTag && !t.Any(c => char.IsWhiteSpace(c));
         }
 
         // Mesma regra do mod (core.rs: norm_key).
@@ -156,7 +159,7 @@ namespace TFM2NamesEditor
             { "search", new[] { "Buscar time:", "Search team:", "팀 검색:", "搜索战队：" } },
             { "reset_tags", new[] { "Restaurar tags padrão", "Reset default tags", "기본 태그로 되돌리기", "恢复默认前缀" } },
             { "col_team", new[] { "Time", "Team", "팀", "战队" } },
-            { "col_tag", new[] { "TAG (1–3)", "TAG (1–3)", "태그 (1–3)", "前缀 (1–3)" } },
+            { "col_tag", new[] { "TAG (1–4)", "TAG (1–4)", "태그 (1–4)", "前缀 (1–4)" } },
             { "col_preview", new[] { "No BP e na partida fica", "In draft & match", "밴픽·경기 표시", "BP 与比赛中显示" } },
             { "reset_comp", new[] { "Restaurar nomes padrão (LCK, LPL...)", "Reset default names (LCK, LPL...)", "기본 이름으로 되돌리기 (LCK, LPL...)", "恢复默认名称 (LCK, LPL...)" } },
             { "blank_hint", new[] { "Deixe em branco para manter o nome original.", "Leave blank to keep the original name.", "비워 두면 원래 이름을 유지합니다.", "留空则保留原名。" } },
@@ -182,20 +185,20 @@ namespace TFM2NamesEditor
                 "在你的存档中找到 {0} 支战队和 {1} 项赛事。" } },
             { "invalid_preview", new[] { "(tag inválida)", "(invalid tag)", "(잘못된 태그)", "（前缀无效）" } },
             { "st_reset_tags", new[] {
-                "Tags voltaram para as 3 primeiras letras. Clique em \"{0}\" para aplicar.",
-                "Tags reset to the first 3 letters. Click \"{0}\" to apply.",
-                "태그를 팀 이름 앞 3글자로 되돌렸습니다. 적용하려면 \"{0}\"을(를) 누르세요.",
-                "前缀已恢复为战队名前 3 个字母。点击“{0}”以应用。" } },
+                "Tags voltaram para as 4 primeiras letras. Clique em \"{0}\" para aplicar.",
+                "Tags reset to the first 4 letters. Click \"{0}\" to apply.",
+                "태그를 팀 이름 앞 4글자로 되돌렸습니다. 적용하려면 \"{0}\"을(를) 누르세요.",
+                "前缀已恢复为战队名前 4 个字母。点击“{0}”以应用。" } },
             { "st_reset_comp", new[] {
                 "Nomes padrão restaurados. Clique em \"{0}\" para aplicar.",
                 "Default names restored. Click \"{0}\" to apply.",
                 "기본 이름으로 되돌렸습니다. 적용하려면 \"{0}\"을(를) 누르세요.",
                 "已恢复默认名称。点击“{0}”以应用。" } },
             { "bad_tags", new[] {
-                "Estas tags precisam ter de 1 a 3 caracteres, sem espaço:",
-                "These tags must be 1 to 3 characters, with no spaces:",
-                "다음 태그는 공백 없이 1~3자여야 합니다:",
-                "以下前缀必须为 1 到 3 个字符，且不含空格：" } },
+                "Estas tags precisam ter de 1 a 4 caracteres, sem espaço:",
+                "These tags must be 1 to 4 characters, with no spaces:",
+                "다음 태그는 공백 없이 1~4자여야 합니다:",
+                "以下前缀必须为 1 到 4 个字符，且不含空格：" } },
             { "bad_title", new[] { "Tag inválida", "Invalid tag", "잘못된 태그", "前缀无效" } },
             { "st_saved", new[] {
                 "Salvo! Tags valem na próxima partida; campeonatos mudam quando o dia avançar no jogo.",
@@ -490,7 +493,8 @@ namespace TFM2NamesEditor
                 string team = Convert.ToString(row.Cells["team"].Value);
                 string tag = Convert.ToString(row.Cells["tag"].Value).Trim();
                 if (!Rules.ValidTag(tag)) { bad.Add(team); continue; }
-                tagRows.Add(new[] { team, tag });
+                // Só grava o que difere da padrão: assim a padrão segue a regra do mod.
+                if (tag != Rules.DefaultTag(team)) tagRows.Add(new[] { team, tag });
             }
             if (bad.Count > 0)
             {
