@@ -10,7 +10,7 @@ Deixa o Teamfight Manager 2 com cara de transmissão de esports.
 [*]Funciona com [b]qualquer database[/b]: o mod lê o seu save, sem lista fixa de times.
 [/list]
 
-[b]Editor[/b]: abra o [i]TFM2NamesEditor.exe[/i] na pasta do mod para trocar as tags (1 a 4 caracteres; padrão = 4 primeiras letras do time) e os nomes das ligas, ou desligar cada função. Carregue um save com o mod ativo uma vez para o editor enxergar os times. Em Português, English, 한국어 e 中文.
+[b]Editor[/b]: abra o [i]TFM2NamesEditor.exe[/i] na pasta do mod (C:\Program Files (x86)\Steam\steamapps\workshop\content\3009300\3854105761) para trocar as tags (1 a 4 caracteres; padrão = 4 primeiras letras do time) e os nomes das ligas, ou desligar cada função. Carregue um save com o mod ativo uma vez para o editor enxergar os times. Em Português, English, 한국어 e 中文.
 
 [b]Desinstalar[/b]: no editor, clique em "Restaurar nomes originais", carregue o save com o mod ativo e salve; depois desative o mod. Nomes de jogadores e times nunca são gravados no save.
 
@@ -32,7 +32,7 @@ Brings the esports broadcast feel to Teamfight Manager 2.
 [*]Works with [b]any database[/b]: the mod reads your save, there is no fixed team list.
 [/list]
 
-[b]Editor[/b]: open [i]TFM2NamesEditor.exe[/i] in the mod folder (Steam\steamapps\workshop\content\...\<this item>) to change tags (1 to 4 characters, default = first 4 letters of the team name) and league names, or switch either feature off. Load a save with the mod enabled once so the editor can see your teams. Available in English, Português, 한국어 and 中文.
+[b]Editor[/b]: open [i]TFM2NamesEditor.exe[/i] in the mod folder (C:\Program Files (x86)\Steam\steamapps\workshop\content\3009300\3854105761) to change tags (1 to 4 characters, default = first 4 letters of the team name) and league names, or switch either feature off. Load a save with the mod enabled once so the editor can see your teams. Available in English, Português, 한국어 and 中文.
 
 [b]Uninstall[/b]: in the editor click "Restore original names", load your save with the mod enabled and save the game; then disable the mod. Player and team names are never written to your save.
 
@@ -54,7 +54,7 @@ Teamfight Manager 2에 e스포츠 중계 느낌을 더합니다.
 [*][b]모든 데이터베이스[/b]에서 작동합니다. 모드가 세이브를 읽으므로 고정된 팀 목록이 없습니다.
 [/list]
 
-[b]에디터[/b]: 모드 폴더의 [i]TFM2NamesEditor.exe[/i]로 태그(1~4자, 기본값 = 팀 이름 앞 4글자)와 리그 이름을 바꾸거나 각 기능을 끌 수 있습니다. 먼저 모드를 켠 상태로 세이브를 한 번 불러와야 팀 목록이 보입니다. 한국어, English, Português, 中文 지원.
+[b]에디터[/b]: 모드 폴더(C:\Program Files (x86)\Steam\steamapps\workshop\content\3009300\3854105761)의 [i]TFM2NamesEditor.exe[/i]로 태그(1~4자, 기본값 = 팀 이름 앞 4글자)와 리그 이름을 바꾸거나 각 기능을 끌 수 있습니다. 먼저 모드를 켠 상태로 세이브를 한 번 불러와야 팀 목록이 보입니다. 한국어, English, Português, 中文 지원.
 
 [b]제거[/b]: 에디터에서 "원래 이름으로 복원"을 누르고, 모드를 켠 채 세이브를 불러와 저장한 뒤 모드를 끄세요. 선수·팀 이름은 세이브에 기록되지 않습니다.
 
@@ -76,7 +76,7 @@ Teamfight Manager 2에 e스포츠 중계 느낌을 더합니다.
 [*]适用于[b]任何数据库[/b]：模组读取你的存档，没有固定的战队列表。
 [/list]
 
-[b]编辑器[/b]：打开模组文件夹中的 [i]TFM2NamesEditor.exe[/i]，可修改简称（1~4 个字符，默认为战队名前 4 个字母）和联赛名称，或分别关闭这两项功能。请先在启用模组的情况下载入一次存档，编辑器才能看到战队。支持中文、English、Português、한국어。
+[b]编辑器[/b]：打开模组文件夹（C:\Program Files (x86)\Steam\steamapps\workshop\content\3009300\3854105761）中的 [i]TFM2NamesEditor.exe[/i]，可修改简称（1~4 个字符，默认为战队名前 4 个字母）和联赛名称，或分别关闭这两项功能。请先在启用模组的情况下载入一次存档，编辑器才能看到战队。支持中文、English、Português、한국어。
 
 [b]卸载[/b]：在编辑器中点击"恢复原始名称"，启用模组载入存档并保存，然后停用模组。选手和战队名称不会写入存档。
 
