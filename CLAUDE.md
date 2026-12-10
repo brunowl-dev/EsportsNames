@@ -49,7 +49,7 @@ Log do jogo: `%APPDATA%\TeamSamoyed\TeamfightManager2\data\log.log` (panics apar
   renomeia os atletas (guardando o original em `orig_ath_*`); `tags_off` restaura; `on_server_start`
   restaura sobras se o jogo fechou no meio.
 
-## Estado: compila contra o SDK real; falta testar no jogo
+## Estado: publicado no Workshop (item 3854105761), v1.0.0 testada pelo Workshop em 2026-12-10
 
 Compilado contra `mod-api-stable` do jogo 0.8.0 (ABI 13) em 2026-12-10: zero erros, zero avisos,
 7 testes passando. A DLL exporta `tfm2_mod_entry_stable`/`tfm2_mod_required_abi_level` e só importa
