@@ -2,7 +2,9 @@
   "name": "Esports Names | Tags & Ligas Reais",
   "author": "brunowl-dev",
   "version": "0.1.0",
-  "description": "Tags de time nos nicks durante a partida (CLD Player) e nomes reais de campeonatos (LCK, LPL, CBLOL, MSI, Worlds...). Funciona com qualquer database: o mod escaneia o seu save. Para editar tags e nomes, abra TFM2NamesEditor.exe na pasta do mod.",
+  "mod_type": "native",
+  "contains_code": true,
+  "description": "Tags de time nos nicks na seleção de campeões e na partida (CLD Player) e nomes reais de campeonatos (LCK, LPL, CBLOL, MSI, Worlds...). Funciona com qualquer database: o mod escaneia o seu save. Para editar tags e nomes, abra TFM2NamesEditor.exe na pasta do mod (editor em português, English, 한국어 e 中文). Todo o código foi escrito pelo Claude Opus (IA da Anthropic).",
   "last_updated": "2026-12-10",
   "dependencies": [
     {

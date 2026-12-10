@@ -165,6 +165,15 @@ pub fn sort_longest_first(mut v: Vec<(String, String)>) -> Vec<(String, String)>
     v
 }
 
+/// Troca o texto do primeiro trecho colorido "<#rrggbbaa>...<>" por `new`.
+/// Usado nas mensagens do jogo "<#adb9ffff>Blue Team<> has slain Serpen!".
+pub fn replace_first_colored(text: &str, new: &str) -> Option<String> {
+    let start = text.find("<#")?;
+    let open_end = start + text[start..].find('>')? + 1;
+    let close = open_end + text[open_end..].find("<>")?;
+    Some(format!("{}{}{}", &text[..open_end], new, &text[close..]))
+}
+
 // ---------------------------------------------------------------- campeonatos
 
 /// "KR DIV 1" / "Kr Div. 1" / "#asset/base/text/league?kr_div_1" -> "krdiv1"
@@ -195,6 +204,21 @@ pub const DEFAULT_COMPETITIONS: &[(&str, &str)] = &[
     ("SA DIV 2", "Circuitão"),
     ("JP DIV 1", "LCP"),
     ("JP DIV 2", "LCP Academy"),
+    // Nomes internos que o jogo 0.8.0 guarda no registro da liga (vistos no F9):
+    // TAC + região (K=Coreia, C=China, E=Europa, A=América do Norte, S=América do Sul,
+    // J=Japão) + "2" na segunda divisão.
+    ("TACK", "LCK"),
+    ("TACK2", "LCK Academy"),
+    ("TACC", "LPL"),
+    ("TACC2", "LPL Academy"),
+    ("TACE", "LEC"),
+    ("TACE2", "LEC Academy"),
+    ("TACA", "LCS"),
+    ("TACA2", "LCS Academy"),
+    ("TACS", "CBLOL"),
+    ("TACS2", "Circuitão"),
+    ("TACJ", "LCP"),
+    ("TACJ2", "LCP Academy"),
     // Challengers Eastern / Western ficam como estão.
 ];
 
@@ -254,6 +278,39 @@ mod tests {
     }
 
     #[test]
+    fn real_ui_texts() {
+        // Textos reais vistos no F9 (BP e partida), incluindo nome com espaço no fim.
+        let names = sort_longest_first(vec![
+            ("Sinatra".into(), "EIN".into()),
+            ("Junhao ".into(), "FLU".into()),
+        ]);
+        assert_eq!(apply_tags("Lv.2 Sinatra (F1)", &names).as_deref(), Some("Lv.2 EIN Sinatra (F1)"));
+        assert_eq!(apply_tags("Lv.2 Junhao  (F9)", &names).as_deref(), Some("Lv.2 FLU Junhao  (F9)"));
+        assert_eq!(apply_tags("Junhao ", &names).as_deref(), Some("FLU Junhao "));
+        // Já marcado: não marca de novo.
+        assert_eq!(apply_tags("Lv.2 EIN Sinatra (F1)", &names), None);
+        // Chat da partida, com marcação de cor do jogo.
+        let zay = sort_longest_first(vec![("Zay".into(), "EIN".into())]);
+        assert_eq!(
+            apply_tags("<#5873ffff>Zay:<> Got enough gold, heading back", &zay).as_deref(),
+            Some("<#5873ffff>EIN Zay:<> Got enough gold, heading back")
+        );
+    }
+
+    #[test]
+    fn team_messages() {
+        assert_eq!(
+            replace_first_colored("<#adb9ffff>Blue Team<> has slain Serpen!", "EIN").as_deref(),
+            Some("<#adb9ffff>EIN<> has slain Serpen!")
+        );
+        assert_eq!(
+            replace_first_colored("<#adb9ffff>Blue Team<>'s turret has been destroyed!", "EIN").as_deref(),
+            Some("<#adb9ffff>EIN<>'s turret has been destroyed!")
+        );
+        assert_eq!(replace_first_colored("sem cor", "EIN"), None);
+    }
+
+    #[test]
     fn insert_no_double_and_word_boundary() {
         let n = vec![("Sinatra".to_string(), "EIN".to_string())];
         assert_eq!(apply_tags("EIN Sinatra", &n), None);
@@ -281,6 +338,9 @@ mod tests {
         let m = competition_map(&[]);
         assert_eq!(renamed_competition("KR DIV 1", &m).as_deref(), Some("LCK"));
         assert_eq!(renamed_competition("Challengers Eastern", &m), None);
+        assert_eq!(renamed_competition("TACK", &m).as_deref(), Some("LCK"));
+        assert_eq!(renamed_competition("TACS2", &m).as_deref(), Some("Circuitão"));
+        assert_eq!(renamed_competition("Challengers E", &m), None);
         let m2 = competition_map(&[vec!["KR DIV 1".into(), "LCK 2027".into()], vec!["Masters".into(), "".into()]]);
         assert_eq!(renamed_competition("KR DIV 1", &m2).as_deref(), Some("LCK 2027"));
         assert_eq!(renamed_competition("Masters", &m2), None);

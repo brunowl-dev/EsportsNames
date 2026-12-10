@@ -5,20 +5,22 @@
 //! 2. Tags de time nos nicks ("CLD Player") SÓ durante a partida.
 //! 3. Renomeia campeonatos (KR DIV 1 -> LCK, Masters -> MSI, ...).
 //!
-//! ATENÇÃO (rascunho): escrito a partir da documentação oficial
-//! (docs/stable-api-reference.md), sem o crate `mod-api-stable` em mãos.
-//! Linhas marcadas com `// VERIFICAR` dependem de assinatura/caminho de
-//! JSON que precisa ser confirmado com o SDK real e com o dump do F9.
+//! Todo o código foi escrito pelo Claude Opus (IA da Anthropic).
+//!
+//! Compila contra o SDK real (mod-api-stable, ABI 13 / jogo 0.8.0).
+//! Linhas marcadas com `// VERIFICAR` dependem de caminho de JSON ou de
+//! comportamento do jogo que só o dump do F9 (probe.txt) confirma.
 
 mod core;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
 use mod_api_stable::{
-    declare_stable_mod, ClientSceneKindV1, CommandResultV1, RecordKindV1, StableClient, StableCommand,
-    StableExtension, StableHost, StableMod, StableServerCtx, StableServerExtension,
+    declare_stable_mod, ClientSceneKindV1, CommandResultV1, RecordKindV1, SimOriginKindV1, StableClient,
+    StableCommand, StableExtension, StableHost, StableMatchHook, StableMod, StableServerCtx,
+    StableServerExtension, StableSim,
 };
 
 use crate::core::*;
@@ -28,9 +30,101 @@ use crate::core::*;
 fn init(_host: &StableHost) -> StableMod {
     log_line("==== tfm2_esports_names init");
     let mut decl = StableMod::new(MOD_ID);
-    decl.set_extension(Client::default()); // VERIFICAR: pode exigir Box::new(...)
+    decl.set_extension(Client::default());
     decl.set_server_extension(Server::default());
+    decl.set_match_hook(KillWatcher::default());
     decl
+}
+
+// ================================================================ abates (match hook)
+//
+// A mensagem central "{Killer} has slain {Killed}!" é um label com chave i18n; o
+// jogo preenche os nomes por dentro e o mod não enxerga esses argumentos. Então o
+// hook só LÊ o kill log da simulação que está na tela (time + rota de quem matou e
+// de quem morreu) e o cliente monta o texto com os nomes já marcados.
+
+/// Um abate do kill log da simulação.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct KillEntry {
+    tick: usize,
+    killer_team: usize,
+    killer_lane: u32,
+    killed_lane: u32,
+}
+
+/// Todos os abates da partida na tela, em ordem. A simulação roda À FRENTE do
+/// que é mostrado (no teste, a 1ª mensagem na tela já era a 15ª kill da
+/// simulação), então o cliente escolhe o abate pelo relógio da tela.
+static KILLS: Mutex<Vec<KillEntry>> = Mutex::new(Vec::new());
+/// Maior tick já simulado (para o log de diagnóstico).
+static SIM_TICK: Mutex<usize> = Mutex::new(0);
+
+#[derive(Default)]
+struct KillWatcher;
+
+fn is_screen_sim(sim: &StableSim<'_>) -> bool {
+    sim.sim_origin().map_or(false, |o| {
+        matches!(
+            SimOriginKindV1::from_code(o.kind),
+            Some(SimOriginKindV1::ClientMatchView) | Some(SimOriginKindV1::ClientSpectate)
+        )
+    })
+}
+
+impl StableMatchHook for KillWatcher {
+    fn on_match_start(&self, sim: &mut StableSim<'_>) {
+        if is_screen_sim(sim) {
+            lock_or_inner(&KILLS).clear();
+            *lock_or_inner(&SIM_TICK) = 0;
+        }
+    }
+
+    fn on_match_tick(&self, sim: &mut StableSim<'_>, _rng_seed: u64) {
+        if !is_screen_sim(sim) {
+            return;
+        }
+        *lock_or_inner(&SIM_TICK) = sim.tick();
+        // O kill log guarda só os últimos abates; copia os que ainda não temos.
+        let count = sim.kill_log_count();
+        let mut kills = lock_or_inner(&KILLS);
+        for i in 0..count {
+            let Some(k) = sim.kill_log_at(i) else { continue };
+            let e = KillEntry {
+                tick: k.tick,
+                killer_team: k.killer_team,
+                killer_lane: k.killer_position,
+                killed_lane: k.killed_position,
+            };
+            if !kills.contains(&e) {
+                let pos = kills.iter().position(|x| x.tick > e.tick).unwrap_or(kills.len());
+                kills.insert(pos, e);
+            }
+        }
+    }
+}
+
+/// "03:38" -> 218 s
+fn parse_clock(t: &str) -> Option<usize> {
+    let (m, s) = t.trim().split_once(':')?;
+    Some(m.trim().parse::<usize>().ok()? * 60 + s.trim().parse::<usize>().ok()?)
+}
+
+/// Abate que a tela está mostrando: o mais recente até o segundo atual do relógio.
+fn kill_for_screen(ctx: &mut StableClient<'_>) -> Option<(KillEntry, usize, Option<usize>)> {
+    let kills = lock_or_inner(&KILLS);
+    let secs = ctx.ui_text("ingame.header.game_time.value").and_then(|t| parse_clock(&t));
+    let chosen = match secs {
+        Some(s) => kills.iter().rev().find(|k| k.tick <= s * 60 + 59).copied(),
+        None => kills.last().copied(),
+    }?;
+    Some((chosen, kills.len(), secs))
+}
+
+fn lock_or_inner<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    match m.lock() {
+        Ok(g) => g,
+        Err(e) => e.into_inner(),
+    }
 }
 
 declare_stable_mod!(init);
@@ -64,13 +158,14 @@ fn load_config() -> Config {
 
 // ================================================================ time do atleta
 
-/// Descobre o time de cada atleta. O caminho exato no JSON do registro ainda
-/// não está documentado, então tenta vários candidatos.  // VERIFICAR com dump F9
+/// Descobre o time de cada atleta. Confirmado pelo F9 (jogo 0.8.0): o registro
+/// do atleta tem `contract: {"InContract": {"team_id": N, ...}}`. Os outros
+/// caminhos ficam como reserva para versões futuras.
 fn athlete_team_map_client(ctx: &mut StableClient<'_>) -> HashMap<usize, usize> {
     let mut map = HashMap::new();
 
     // Caminho A: o registro do atleta aponta para o time.
-    const ATHLETE_PATHS: &[&str] = &["team", "team_id", "contract.team", "contract.team_id"];
+    const ATHLETE_PATHS: &[&str] = &["contract.InContract.team_id", "team_id", "contract.team_id"];
     for aid in ctx.athlete_ids() {
         for p in ATHLETE_PATHS {
             if let Some(tid) = ctx.record_get_i64(RecordKindV1::Athlete, aid, p) {
@@ -128,14 +223,34 @@ fn parse_id_list(json: &str) -> Vec<usize> {
 #[derive(Default)]
 struct ClientState {
     in_match: bool,
+    scene: Option<ClientSceneKindV1>,
     last_scan: Option<Instant>,
-    last_tick: Option<Instant>,
     last_label_refresh: Option<Instant>,
+    last_dynamic_scan: Option<Instant>,
+    /// Labels achados nas DYNAMIC_ROOTS na última varredura.
+    dynamic_paths: Vec<String>,
+    /// Só os labels que contêm nome de jogador da partida (achados na reindexação).
     label_paths: Vec<String>,
-    /// (nome, tag), nome mais longo primeiro
+    /// nome do time -> [(nome do atleta, tag)], montado ao entrar no BP/partida.
+    roster_by_team: HashMap<String, Vec<(String, String)>>,
+    /// Os dois times em campo, lidos da própria tela.
+    match_teams: Vec<String>,
+    /// (nome, tag) só dos atletas desses dois times, nome mais longo primeiro.
     names: Vec<(String, String)>,
-    /// texto original -> texto com tag, para não reprocessar
-    rewritten: HashMap<String, String>,
+    /// texto -> resultado de apply_tags (None = nada a fazer). Guarda os dois
+    /// casos: recalcular para todo texto a cada tick travava o BP.
+    rewritten: HashMap<String, Option<String>>,
+    /// Textos que já são saída nossa (com tag).
+    tagged_out: HashSet<String>,
+    perf: Perf,
+    /// nome do time -> tag
+    team_tags: HashMap<String, String>,
+    /// chave i18n -> template ("{Killer} has slain {Killed}!"), só os que têm {Killer}/{Killed}.
+    kill_templates: HashMap<String, Option<String>>,
+    kill_logged_tick: Option<usize>,
+    kill_last_set: Option<String>,
+    msg_state: Option<String>,
+    msg_log_lines: usize,
     probe_down: bool,
     cfg: Option<Config>,
     cfg_at: Option<Instant>,
@@ -176,13 +291,30 @@ impl StableExtension for Client {
         }
 
         // Entrou/saiu da partida?
-        let now_match = matches!(ctx.client_scene_kind(), Some(ClientSceneKindV1::Match)); // VERIFICAR: BP fica dentro de Match?
+        // Confirmado pelo F9: ban/pick = ClientSceneKindV1::Match, partida = ClientSceneKindV1::InGame
+        // (o gerenciamento é Main). Tags só nessas duas cenas.
+        let scene = ctx.client_scene_kind();
+        let now_match = matches!(scene, Some(ClientSceneKindV1::Match) | Some(ClientSceneKindV1::InGame));
+        if scene != st.scene {
+            // A árvore de UI muda inteira entre BP e partida: reindexa os labels já.
+            log_line(&format!("cena: {:?} -> {:?}", st.scene, scene));
+            st.scene = scene;
+            st.last_label_refresh = None;
+        }
         if now_match != st.in_match {
             st.in_match = now_match;
             if now_match {
                 log_line("entrou na partida");
-                st.names = build_name_tags(ctx);
+                lock_or_inner(&KILLS).clear();
+                st.msg_log_lines = 0;
+                st.msg_state = None;
+                st.roster_by_team = build_rosters(ctx);
+                let tags = parse_tags(&read_tsv(&data_dir().join("tags.tsv")));
+                st.team_tags = st.roster_by_team.keys().map(|t| (t.clone(), tag_for_team(t, &tags))).collect();
+                st.match_teams.clear();
+                st.names.clear();
                 st.rewritten.clear();
+                st.tagged_out.clear();
                 st.label_paths.clear();
                 st.last_label_refresh = None;
                 if cfg.tag_mode == TagMode::Record {
@@ -197,11 +329,9 @@ impl StableExtension for Client {
         }
 
         if now_match && cfg.tag_mode == TagMode::Ui {
-            // ~8x por segundo é suficiente e barato.
-            if st.last_tick.map_or(true, |t| t.elapsed() > Duration::from_millis(120)) {
-                st.last_tick = Some(Instant::now());
-                rewrite_labels(ctx, &mut st);
-            }
+            // Todo frame: são só ~40 (BP) / ~60 (partida) labels e o cache é barato.
+            // Se o jogo reescrever o texto a cada frame, assim a tag não pisca.
+            rewrite_labels(ctx, &mut st);
         }
     }
 }
@@ -218,72 +348,346 @@ fn load_config_cached(st: &mut ClientState) -> Config {
     }
 }
 
-fn build_name_tags(ctx: &mut StableClient<'_>) -> Vec<(String, String)> {
-    let tags = parse_tags(&read_tsv(&data_dir().join("tags.tsv")));
-    let team_of = athlete_team_map_client(ctx);
-    let mut team_tag: HashMap<usize, String> = HashMap::new();
-    for tid in ctx.team_ids() {
-        if let Some(name) = ctx.team_name(tid) {
-            team_tag.insert(tid, tag_for_team(&name, &tags));
-        }
-    }
+/// Labels onde a tela mostra os dois times da partida (vistos no F9):
+/// BP = main.bottom.*_side.name, partida = ingame.header.*_info.team_name.
+const MATCH_TEAM_LABELS: &[&str] = &[
+    "main.bottom.blue_side.name",
+    "main.bottom.red_side.name",
+    "ingame.header.blue_info.team_name",
+    "ingame.header.red_info.team_name",
+];
+
+const SIDES: &[&str] = &["blue", "red"];
+const LANES: &[&str] = &["top", "jungle", "mid", "bottom", "support"];
+
+/// Todos os labels que mostram nome de jogador, tirados dos dumps do F9
+/// (probe_bp2 / probe_match). Ler caminhos fixos custa ~100 chamadas; varrer a
+/// árvore inteira (3–4 mil nós) a cada 2 s travava o BP.
+fn fixed_name_paths() -> Vec<String> {
     let mut v = vec![];
-    for aid in ctx.athlete_ids() {
-        let (Some(tid), Some(name)) = (team_of.get(&aid), ctx.athlete_name(aid)) else { continue };
-        if let Some(tag) = team_tag.get(tid) {
-            v.push((name.to_string(), tag.clone()));
+    for side in SIDES {
+        for n in 0..5 {
+            let slot = format!("main.{}_picks.pick_slot_{}", side, n);
+            for leaf in ["wait.name", "in_turn.name", "done.name", "popup.header.name"] {
+                v.push(format!("{}.{}", slot, leaf));
+            }
         }
     }
-    log_line(&format!("tags montadas: {} atletas com time ({} atletas no total)", v.len(), ctx.athlete_ids().len()));
-    sort_longest_first(v)
+    for layout in ["wide_data", "center_data"] {
+        for lane in LANES {
+            for side in SIDES {
+                v.push(format!("ingame.{}.camera_buttons.{}.{}_player.text", layout, lane, side));
+            }
+        }
+    }
+    for lane in LANES {
+        for side in SIDES {
+            v.push(format!("ingame.player_detail.data.{}.{}_player.name", lane, side));
+        }
+    }
+    for n in 0..5 {
+        v.push(format!("ingame.strategy_info.personal_panel.rows.row{}.name", n));
+    }
+    for panel in ["left", "right"] {
+        for n in 0..10 {
+            for k in 0..5 {
+                v.push(format!("ingame.strategy_info.team_panel.{}.row{}.split_name{}", panel, n, k));
+            }
+        }
+    }
+    v
 }
 
-fn collect_labels(ctx: &mut StableClient<'_>, path: &str, depth: usize, out: &mut Vec<String>) {
-    if depth > 24 || out.len() > 4000 {
+/// Subárvores pequenas e dinâmicas (criadas na hora e removidas depois), varridas
+/// por inteiro a cada ~0,25 s. `ingame.kills` = notificação de abate ("X matou Y"),
+/// vazia nos dumps do F9 porque só existe por alguns segundos após uma kill (no F9
+/// com kill na tela: só imagens). `ingame.center_log` = mensagem central da kill
+/// (label com chave i18n `match.log.kill` + imagens dos campeões).
+/// `ingame.chat_list` (chat dos jogadores) fica de fora de propósito: o autor quer o
+/// chat sem tag.
+const DYNAMIC_ROOTS: &[&str] = &["ingame.kills", "ingame.center_log"];
+const DYNAMIC_NODE_CAP: usize = 400;
+
+fn collect_labels_small(ctx: &mut StableClient<'_>, path: &str, depth: usize, budget: &mut usize, out: &mut Vec<String>) {
+    if depth > 8 {
         return;
     }
     for child in ctx.ui_child_names(path) {
-        let p = if path.is_empty() { child.clone() } else { format!("{}.{}", path, child) };
+        if *budget == 0 {
+            return;
+        }
+        *budget -= 1;
+        let p = format!("{}.{}", path, child);
         if ctx.ui_runner_name(&p).as_deref() == Some("label") {
             out.push(p.clone());
         }
-        collect_labels(ctx, &p, depth + 1, out);
+        collect_labels_small(ctx, &p, depth + 1, budget, out);
     }
 }
 
+/// Caminhos cujo id muda (popup "view_detail_<id>" dos botões de câmera).
+fn dynamic_name_paths(ctx: &mut StableClient<'_>) -> Vec<String> {
+    let mut v = vec![];
+    for layout in ["wide_data", "center_data"] {
+        for lane in LANES {
+            for side in SIDES {
+                let base = format!("ingame.{}.camera_buttons.{}.{}_player", layout, lane, side);
+                for child in ctx.ui_child_names(&base) {
+                    if child.starts_with("view_detail_") {
+                        v.push(format!("{}.{}.popup.header.name", base, child));
+                    }
+                }
+            }
+        }
+    }
+    v
+}
+
+fn build_rosters(ctx: &mut StableClient<'_>) -> HashMap<String, Vec<(String, String)>> {
+    let t0 = Instant::now();
+    let tags = parse_tags(&read_tsv(&data_dir().join("tags.tsv")));
+    let team_of = athlete_team_map_client(ctx);
+    let mut team_name: HashMap<usize, String> = HashMap::new();
+    for tid in ctx.team_ids() {
+        if let Some(name) = ctx.team_name(tid) {
+            team_name.insert(tid, name);
+        }
+    }
+    let mut by_team: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    let mut n = 0;
+    for aid in ctx.athlete_ids() {
+        let (Some(tid), Some(name)) = (team_of.get(&aid), ctx.athlete_name(aid)) else { continue };
+        let Some(tname) = team_name.get(tid) else { continue };
+        let tag = tag_for_team(tname, &tags);
+        by_team.entry(tname.clone()).or_default().push((name, tag));
+        n += 1;
+    }
+    log_line(&format!("elencos montados: {} atletas com time em {} times ({} ms)", n, by_team.len(), t0.elapsed().as_millis()));
+    by_team
+}
+
+/// Lê os nomes dos dois times na tela e, se mudaram, troca a lista de nomes ativos.
+fn refresh_match_teams(ctx: &mut StableClient<'_>, st: &mut ClientState) {
+    let mut found: Vec<String> = vec![];
+    for p in MATCH_TEAM_LABELS {
+        if let Some(t) = ctx.ui_text(p) {
+            let t = t.trim().to_string();
+            if !t.is_empty() && st.roster_by_team.contains_key(&t) && !found.contains(&t) {
+                found.push(t);
+            }
+        }
+    }
+    if found.is_empty() || found == st.match_teams {
+        return;
+    }
+    let mut v = vec![];
+    for t in &found {
+        if let Some(r) = st.roster_by_team.get(t) {
+            v.extend(r.iter().cloned());
+        }
+    }
+    log_line(&format!("times da partida: {:?} ({} nomes)", found, v.len()));
+    st.match_teams = found;
+    st.names = sort_longest_first(v);
+    st.rewritten.clear();
+    st.tagged_out.clear();
+}
+
+/// Resultado de apply_tags com cache. Nunca mexe no nome de um time.
+fn tagged_text(st: &mut ClientState, text: &str) -> Option<String> {
+    if let Some(r) = st.rewritten.get(text) {
+        return r.clone();
+    }
+    let r = if st.roster_by_team.contains_key(text.trim()) { None } else { apply_tags(text, &st.names) };
+    st.rewritten.insert(text.to_string(), r.clone());
+    // O texto já marcado também não precisa de nada.
+    if let Some(ref n) = r {
+        st.rewritten.insert(n.clone(), None);
+        st.tagged_out.insert(n.clone());
+    }
+    r
+}
+
 fn rewrite_labels(ctx: &mut StableClient<'_>, st: &mut ClientState) {
+    let t0 = Instant::now();
+    // A cada 2 s: relê os times em campo e os popups de id dinâmico.
+    if st.last_label_refresh.map_or(true, |t| t.elapsed() > Duration::from_millis(2000)) {
+        st.last_label_refresh = Some(Instant::now());
+        refresh_match_teams(ctx, st);
+        let in_bp = matches!(st.scene, Some(ClientSceneKindV1::Match));
+        let mut paths: Vec<String> = fixed_name_paths()
+            .into_iter()
+            .filter(|p| if in_bp { p.starts_with("main.") } else { p.starts_with("ingame.") })
+            .filter(|p| ctx.ui_exists(p))
+            .collect();
+        if !in_bp {
+            paths.extend(dynamic_name_paths(ctx));
+        }
+        st.label_paths = paths;
+        st.perf.refresh_us = st.perf.refresh_us.max(t0.elapsed().as_micros() as u64);
+    }
     if st.names.is_empty() {
         return;
     }
-    // A UI da partida cria/remove nós (placar, kill feed): reindexa a cada 1,5 s.
-    if st.last_label_refresh.map_or(true, |t| t.elapsed() > Duration::from_millis(1500)) {
-        st.last_label_refresh = Some(Instant::now());
-        let mut v = vec![];
-        collect_labels(ctx, "", 0, &mut v);
-        st.label_paths = v;
+    let t1 = Instant::now();
+    // Notificações de abate etc.: varredura pequena a cada ~0,25 s.
+    if matches!(st.scene, Some(ClientSceneKindV1::InGame))
+        && st.last_dynamic_scan.map_or(true, |t| t.elapsed() > Duration::from_millis(250))
+    {
+        st.last_dynamic_scan = Some(Instant::now());
+        let mut out = vec![];
+        let mut budget = DYNAMIC_NODE_CAP;
+        for root in DYNAMIC_ROOTS {
+            collect_labels_small(ctx, root, 0, &mut budget, &mut out);
+        }
+        st.dynamic_paths = out;
     }
-    let paths = st.label_paths.clone();
-    for p in paths {
-        let Some(text) = ctx.ui_text(&p) else { continue };
+    let mut paths = std::mem::take(&mut st.label_paths);
+    let n_fixed = paths.len();
+    paths.extend(std::mem::take(&mut st.dynamic_paths));
+    for p in &paths {
+        let Some(text) = ctx.ui_text(p) else { continue };
         if text.is_empty() {
             continue;
         }
-        let new = match st.rewritten.get(&text) {
-            Some(n) => Some(n.clone()),
-            None => {
-                let n = apply_tags(&text, &st.names);
-                if let Some(ref n) = n {
-                    st.rewritten.insert(text.clone(), n.clone());
-                }
-                n
-            }
-        };
-        if let Some(n) = new {
-            if n != text {
-                ctx.ui_set_text(&p, &n);
+        if let Some(n) = tagged_text(st, &text) {
+            if n != text && ctx.ui_set_text(p, &n) {
+                st.perf.sets += 1;
             }
         }
     }
+    if matches!(st.scene, Some(ClientSceneKindV1::InGame)) {
+        rewrite_kill_message(ctx, st);
+    }
+    st.perf.ticks += 1;
+    st.perf.tick_us_total += t1.elapsed().as_micros() as u64;
+    st.perf.labels = paths.len();
+    st.dynamic_paths = paths.split_off(n_fixed);
+    st.label_paths = paths;
+
+    // Uma linha de desempenho a cada ~10 s no mod.log.
+    if st.perf.since.map_or(true, |t| t.elapsed() > Duration::from_secs(10)) {
+        if st.perf.ticks > 0 {
+            log_line(&format!(
+                "perf: {} labels, tick médio {} us, maior refresh {} us, {} set_text em {} ticks",
+                st.perf.labels,
+                st.perf.tick_us_total / st.perf.ticks,
+                st.perf.refresh_us,
+                st.perf.sets,
+                st.perf.ticks
+            ));
+        }
+        st.perf = Perf { since: Some(Instant::now()), ..Perf::default() };
+    }
+}
+
+const KILL_LABEL: &str = "ingame.center_log.message.text";
+
+/// Nome (já com tag) do jogador do time `team` (0 = azul, 1 = vermelho) na rota `lane`.
+fn lane_player(ctx: &mut StableClient<'_>, st: &mut ClientState, team: usize, lane: u32) -> Option<String> {
+    let side = if team == 0 { "blue" } else { "red" };
+    let lane = LANES.get(lane as usize)?;
+    let raw = ctx.ui_text(&format!("ingame.player_detail.data.{}.{}_player.name", lane, side))?;
+    if raw.trim().is_empty() {
+        return None;
+    }
+    Some(tagged_text(st, &raw).unwrap_or(raw))
+}
+
+/// Diagnóstico: registra cada mudança de estado da mensagem central (existe,
+/// visível, texto = chave do jogo / texto nosso), com o relógio, para entender
+/// como o jogo enfileira mensagens seguidas. No máximo 600 linhas por partida.
+fn log_message_state(ctx: &mut StableClient<'_>, st: &mut ClientState) {
+    let exists = ctx.ui_exists("ingame.center_log.message");
+    let visible = ctx.ui_visible("ingame.center_log.message");
+    let raw = ctx.ui_text(KILL_LABEL);
+    let class = match raw.as_deref() {
+        None => "sem texto".to_string(),
+        Some(t) if t.starts_with('#') => format!("CHAVE {}", t.rsplit('?').next().unwrap_or(t)),
+        Some(t) if st.kill_last_set.as_deref() == Some(t) => "nosso".to_string(),
+        Some(t) => format!("outro {:?}", t),
+    };
+    let state = format!("existe={} visível={:?} {}", exists, visible, class);
+    if st.msg_state.as_deref() != Some(state.as_str()) && st.msg_log_lines < 600 {
+        st.msg_log_lines += 1;
+        let clock = ctx.ui_text("ingame.header.game_time.value").unwrap_or_default();
+        log_line(&format!("msg [{}] {}", clock, state));
+        st.msg_state = Some(state);
+    }
+}
+
+fn rewrite_kill_message(ctx: &mut StableClient<'_>, st: &mut ClientState) {
+    log_message_state(ctx, st);
+    let Some(key) = ctx.ui_text(KILL_LABEL) else { return };
+    if !key.starts_with('#') {
+        return; // já é texto nosso (ou vazio)
+    }
+    if key.contains("match.log.blue_") || key.contains("match.log.red_") {
+        rewrite_team_message(ctx, st, &key);
+        return;
+    }
+    let template = match st.kill_templates.get(&key) {
+        Some(t) => t.clone(),
+        None => {
+            let t = ctx
+                .i18n(&key)
+                .or_else(|| ctx.i18n(key.trim_start_matches('#')))
+                .filter(|t| t.contains("{Killer}") || t.contains("{Killed}"));
+            st.kill_templates.insert(key.clone(), t.clone());
+            t
+        }
+    };
+    let Some(template) = template else { return };
+    let Some((k, total, secs)) = kill_for_screen(ctx) else { return };
+    let killer = lane_player(ctx, st, k.killer_team, k.killer_lane);
+    let killed = lane_player(ctx, st, 1 - k.killer_team.min(1), k.killed_lane);
+    let (Some(killer), Some(killed)) = (killer, killed) else { return };
+    let text = template.replace("{Killer}", &killer).replace("{Killed}", &killed);
+    let ok = ctx.ui_set_text(KILL_LABEL, &text);
+    st.kill_last_set = Some(text.clone());
+    if st.kill_logged_tick != Some(k.tick) {
+        st.kill_logged_tick = Some(k.tick);
+        let sim_tick = *lock_or_inner(&SIM_TICK);
+        log_line(&format!(
+            "kill: relógio {:?}s, abate no tick {} ({}s), simulação no tick {} ({}s) com {} abates | time {} rota {} -> rota {} | {:?} | set_text={}",
+            secs, k.tick, k.tick / 60, sim_tick, sim_tick / 60, total, k.killer_team, k.killer_lane, k.killed_lane, text, ok
+        ));
+    }
+}
+
+/// "<#adb9ffff>Blue Team<> has slain Serpen!" -> "<#adb9ffff>Ei Nerd Esports<> has slain Serpen!".
+/// Troca só o texto dentro do primeiro trecho colorido (o "Blue/Red Team" no idioma do
+/// jogo) pelo nome COMPLETO do time (pedido do autor; nas kills de jogador é a tag).
+fn rewrite_team_message(ctx: &mut StableClient<'_>, st: &mut ClientState, key: &str) {
+    let blue = key.contains("match.log.blue_");
+    let label = if blue { "ingame.header.blue_info.team_name" } else { "ingame.header.red_info.team_name" };
+    let Some(team) = ctx.ui_text(label) else { return };
+    let team = team.trim().to_string();
+    if !st.team_tags.contains_key(&team) {
+        return; // não é um time conhecido (texto ainda não carregado)
+    }
+    let template = match st.kill_templates.get(key) {
+        Some(t) => t.clone(),
+        None => {
+            let t = ctx.i18n(key).or_else(|| ctx.i18n(key.trim_start_matches('#')));
+            st.kill_templates.insert(key.to_string(), t.clone());
+            t
+        }
+    };
+    let Some(template) = template else { return };
+    let Some(text) = replace_first_colored(&template, &team) else { return };
+    ctx.ui_set_text(KILL_LABEL, &text);
+    st.kill_last_set = Some(text);
+}
+
+#[derive(Default)]
+struct Perf {
+    since: Option<Instant>,
+    ticks: u64,
+    tick_us_total: u64,
+    refresh_us: u64,
+    sets: u64,
+    labels: usize,
 }
 
 fn scan_teams(ctx: &mut StableClient<'_>) {
@@ -323,6 +727,42 @@ fn probe_dump(ctx: &mut StableClient<'_>) {
             let _ = writeln!(s, "{} #{} name = {:?}", label, id, ctx.record_get_string(kind, id, "name"));
         }
     }
+    for (label, kind) in [
+        ("League", RecordKindV1::League),
+        ("Tournament", RecordKindV1::Tournament),
+        ("LeagueCompetition", RecordKindV1::LeagueCompetition),
+        ("TournamentCompetition", RecordKindV1::TournamentCompetition),
+    ] {
+        let ids = ctx.record_ids(kind);
+        let _ = writeln!(s, "\n--- {} ids = {:?}", label, ids);
+        for &id in ids.iter().take(3) {
+            let doc = ctx.record_get_json(kind, id, "").unwrap_or_default();
+            let cut: String = doc.chars().take(6000).collect();
+            let _ = writeln!(s, "{} #{} (doc, até 6000 chars)\n{}", label, id, cut);
+        }
+    }
+
+    for (label, kind) in [
+        ("Match", RecordKindV1::Match),
+        ("MatchNormal", RecordKindV1::MatchNormal),
+        ("MatchPractice", RecordKindV1::MatchPractice),
+        ("MatchReplay", RecordKindV1::MatchReplay),
+    ] {
+        let ids = ctx.record_ids(kind);
+        let _ = writeln!(s, "\n--- {} ({} registros), último:", label, ids.len());
+        if let Some(&id) = ids.iter().max() {
+            let doc = ctx.record_get_json(kind, id, "").unwrap_or_default();
+            let cut: String = doc.chars().take(8000).collect();
+            let _ = writeln!(s, "{} #{}\n{}", label, id, cut);
+        }
+    }
+    {
+        let kills = lock_or_inner(&KILLS).clone();
+        let _ = writeln!(s, "\nSIM_TICK = {} | KILLS ({}):", *lock_or_inner(&SIM_TICK), kills.len());
+        for k in kills {
+            let _ = writeln!(s, "  {:?}", k);
+        }
+    }
 
     let _ = writeln!(s, "\n--- Árvore de UI (path | runner | texto)");
     dump_ui(ctx, "", 0, &mut s);
@@ -344,6 +784,14 @@ fn dump_ui(ctx: &mut StableClient<'_>, path: &str, depth: usize, s: &mut String)
         let text = ctx.ui_text(&p).unwrap_or_default();
         let vis = ctx.ui_visible(&p);
         let _ = writeln!(s, "{}{} | {} | {:?} | visible={:?}", "  ".repeat(depth), p, runner, text, vis);
+        // Chave i18n: mostra também o texto traduzido e o estado do nó (para achar
+        // onde ficam os argumentos, ex.: nomes na mensagem de kill).
+        if text.starts_with('#') && !p.contains(".champions.") {
+            let _ = writeln!(s, "{}    i18n => {:?}", "  ".repeat(depth), ctx.i18n(&text).or_else(|| ctx.i18n(text.trim_start_matches('#'))));
+            if p.starts_with("ingame.center_log") || p.starts_with("ingame.kills") {
+                let _ = writeln!(s, "{}    state => {:?}", "  ".repeat(depth), ctx.ui_state_json(&p));
+            }
+        }
         dump_ui(ctx, &p, depth + 1, s);
     }
 }
@@ -362,6 +810,9 @@ struct Server {
 }
 
 const KEY_ORIG_COMP: &str = "orig_comp_"; // + "League_12" -> nome original
+/// + "League_12" -> `full_name` original. É o campo que a tela mostra (chave i18n
+/// tipo "#asset/base/text/ui?tournament.masters"); `name` é só interno. Visto no F9.
+const KEY_ORIG_FULL: &str = "orig_full_";
 const KEY_ORIG_ATH: &str = "orig_ath_"; // + id do atleta -> nome original (modo record)
 
 impl StableServerExtension for Server {
@@ -416,6 +867,7 @@ fn apply_competitions(ctx: &mut StableServerCtx<'_>, st: &mut ServerState, force
     let map = competition_map(&read_tsv(&file));
     let mut scan = vec![];
     let mut changed = 0;
+    let mut full_failed = 0;
     for (label, kind) in [("League", RecordKindV1::League), ("Tournament", RecordKindV1::Tournament)] {
         for id in ctx.record_ids(kind) {
             let key = format!("{}{}_{}", KEY_ORIG_COMP, label, id);
@@ -434,7 +886,30 @@ fn apply_competitions(ctx: &mut StableServerCtx<'_>, st: &mut ServerState, force
             if current != target && ctx.record_set_string(kind, id, "name", &target) {
                 changed += 1;
             }
+
+            // full_name: o que aparece no calendário/abas. Sem rename, volta ao original.
+            let fkey = format!("{}{}_{}", KEY_ORIG_FULL, label, id);
+            let orig_full = match ctx.save_get_string(&fkey) {
+                Some(o) => Some(o),
+                None => {
+                    let cur = ctx.record_get_string(kind, id, "full_name");
+                    if let Some(ref c) = cur {
+                        ctx.save_set_string(&fkey, c);
+                    }
+                    cur
+                }
+            };
+            if let Some(orig_full) = orig_full {
+                let full_target = if target != original { target.clone() } else { orig_full };
+                let full_cur = ctx.record_get_string(kind, id, "full_name").unwrap_or_default();
+                if full_cur != full_target && !ctx.record_set_string(kind, id, "full_name", &full_target) {
+                    full_failed += 1;
+                }
+            }
         }
+    }
+    if full_failed > 0 {
+        log_line(&format!("AVISO: o jogo recusou mudar full_name em {} campeonatos", full_failed));
     }
     let _ = write_tsv(&data_dir().join("scan_competitions.tsv"), "tipo\tid\tnome_original  (gerado pelo mod)", &scan);
     log_line(&format!("campeonatos: {} encontrados, {} renomeados", scan.len(), changed));
@@ -442,6 +917,7 @@ fn apply_competitions(ctx: &mut StableServerCtx<'_>, st: &mut ServerState, force
 
 /// Modo record: renomeia TODOS os atletas com time para "TAG Nome".
 fn tag_athletes(ctx: &mut StableServerCtx<'_>) {
+    let t0 = Instant::now();
     let tags = parse_tags(&read_tsv(&data_dir().join("tags.tsv")));
     let mut team_tag = HashMap::new();
     for tid in ctx.record_ids(RecordKindV1::Team) {
@@ -451,8 +927,8 @@ fn tag_athletes(ctx: &mut StableServerCtx<'_>) {
     }
     let mut n = 0;
     for aid in ctx.record_ids(RecordKindV1::Athlete) {
-        // VERIFICAR caminho do time no atleta (ver athlete_team_map_client).
-        let tid = ["team", "team_id", "contract.team", "contract.team_id"]
+        // Mesmo caminho de athlete_team_map_client.
+        let tid = ["contract.InContract.team_id", "team_id", "contract.team_id"]
             .iter()
             .find_map(|p| ctx.athlete_get_i64(aid, p).filter(|v| *v >= 0));
         let Some(tid) = tid else { continue };
@@ -468,10 +944,11 @@ fn tag_athletes(ctx: &mut StableServerCtx<'_>) {
             n += 1;
         }
     }
-    log_line(&format!("modo record: {} atletas marcados", n));
+    log_line(&format!("modo record: {} atletas marcados ({} ms)", n, t0.elapsed().as_millis()));
 }
 
 fn restore_athletes(ctx: &mut StableServerCtx<'_>) {
+    let t0 = Instant::now();
     let keys: Vec<String> = ctx.save_keys().into_iter().filter(|k| k.starts_with(KEY_ORIG_ATH)).collect();
     let mut n = 0;
     for k in keys {
@@ -485,6 +962,6 @@ fn restore_athletes(ctx: &mut StableServerCtx<'_>) {
         ctx.save_remove_key(&k);
     }
     if n > 0 {
-        log_line(&format!("modo record: {} nomes restaurados", n));
+        log_line(&format!("modo record: {} nomes restaurados ({} ms)", n, t0.elapsed().as_millis()));
     }
 }

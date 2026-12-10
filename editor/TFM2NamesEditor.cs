@@ -1,4 +1,5 @@
-// TFM2 Esports Names — editor de tags e nomes de campeonatos.
+// TFM2 Esports Names — editor de tags e nomes de campeonatos (pt/en/ko/zh).
+// Código escrito pelo Claude Opus (IA).
 // Compila com o csc do .NET Framework 4 que já vem no Windows (ver build.bat).
 // Mantido em C# 5 (sem $"", sem ?.) para funcionar com esse compilador.
 //
@@ -120,6 +121,13 @@ namespace TFM2NamesEditor
             { "NA DIV 1", "LCS" }, { "NA DIV 2", "LCS Academy" },
             { "SA DIV 1", "CBLOL" }, { "SA DIV 2", "Circuitão" },
             { "JP DIV 1", "LCP" }, { "JP DIV 2", "LCP Academy" },
+            // Nomes internos do jogo 0.8.0 (iguais ao core.rs).
+            { "TACK", "LCK" }, { "TACK2", "LCK Academy" },
+            { "TACC", "LPL" }, { "TACC2", "LPL Academy" },
+            { "TACE", "LEC" }, { "TACE2", "LEC Academy" },
+            { "TACA", "LCS" }, { "TACA2", "LCS Academy" },
+            { "TACS", "CBLOL" }, { "TACS2", "Circuitão" },
+            { "TACJ", "LCP" }, { "TACJ2", "LCP Academy" },
         };
 
         public static string DefaultCompetition(string original)
@@ -131,76 +139,193 @@ namespace TFM2NamesEditor
         }
     }
 
+    // Textos da interface em pt / en / ko / zh. Idioma inicial = idioma do Windows
+    // (ou o salvo em config.ini como lang=...), trocável no rodapé.
+    static class L
+    {
+        public static readonly string[] Codes = { "pt", "en", "ko", "zh" };
+        public static readonly string[] Names = { "Português", "English", "한국어", "中文" };
+        public static string Lang = "en";
+
+        static readonly Dictionary<string, string[]> T = new Dictionary<string, string[]>
+        {
+            //                 pt, en, ko, zh
+            { "title", new[] { "TFM2 Esports Names — Tags & Campeonatos", "TFM2 Esports Names — Tags & Leagues", "TFM2 Esports Names — 태그 & 리그", "TFM2 Esports Names — 战队前缀与联赛" } },
+            { "tab_tags", new[] { "Tags dos times", "Team tags", "팀 태그", "战队前缀" } },
+            { "tab_comp", new[] { "Campeonatos", "Leagues", "대회", "赛事" } },
+            { "search", new[] { "Buscar time:", "Search team:", "팀 검색:", "搜索战队：" } },
+            { "reset_tags", new[] { "Restaurar tags padrão", "Reset default tags", "기본 태그로 되돌리기", "恢复默认前缀" } },
+            { "col_team", new[] { "Time", "Team", "팀", "战队" } },
+            { "col_tag", new[] { "TAG (1–3)", "TAG (1–3)", "태그 (1–3)", "前缀 (1–3)" } },
+            { "col_preview", new[] { "No BP e na partida fica", "In draft & match", "밴픽·경기 표시", "BP 与比赛中显示" } },
+            { "reset_comp", new[] { "Restaurar nomes padrão (LCK, LPL...)", "Reset default names (LCK, LPL...)", "기본 이름으로 되돌리기 (LCK, LPL...)", "恢复默认名称 (LCK, LPL...)" } },
+            { "blank_hint", new[] { "Deixe em branco para manter o nome original.", "Leave blank to keep the original name.", "비워 두면 원래 이름을 유지합니다.", "留空则保留原名。" } },
+            { "col_kind", new[] { "Tipo", "Type", "종류", "类型" } },
+            { "col_orig", new[] { "Nome no jogo", "In-game name", "게임 내 이름", "游戏内名称" } },
+            { "col_new", new[] { "Novo nome", "New name", "새 이름", "新名称" } },
+            { "save", new[] { "Salvar", "Save", "저장", "保存" } },
+            { "reload", new[] { "Recarregar scan", "Reload scan", "스캔 다시 불러오기", "重新读取扫描" } },
+            { "open_dir", new[] { "Abrir pasta", "Open folder", "폴더 열기", "打开文件夹" } },
+            { "tag_mode", new[] { "Modo das tags:", "Tag mode:", "태그 모드:", "前缀模式：" } },
+            { "language", new[] { "Idioma:", "Language:", "언어:", "语言：" } },
+            { "kind_League", new[] { "Liga", "League", "리그", "联赛" } },
+            { "kind_Tournament", new[] { "Torneio", "Tournament", "토너먼트", "杯赛" } },
+            { "st_empty", new[] {
+                "Nada escaneado ainda. Ative o mod, abra o jogo e carregue um save; depois clique em \"{0}\".",
+                "Nothing scanned yet. Enable the mod, start the game and load a save, then click \"{0}\".",
+                "아직 스캔된 데이터가 없습니다. 모드를 켜고 게임에서 세이브를 불러온 뒤 \"{0}\"을(를) 누르세요.",
+                "尚未扫描到数据。请启用模组、进入游戏并读取存档，然后点击“{0}”。" } },
+            { "st_found", new[] {
+                "{0} times e {1} campeonatos encontrados no seu save.",
+                "{0} teams and {1} competitions found in your save.",
+                "세이브에서 팀 {0}개, 대회 {1}개를 찾았습니다.",
+                "在你的存档中找到 {0} 支战队和 {1} 项赛事。" } },
+            { "invalid_preview", new[] { "(tag inválida)", "(invalid tag)", "(잘못된 태그)", "（前缀无效）" } },
+            { "st_reset_tags", new[] {
+                "Tags voltaram para as 3 primeiras letras. Clique em \"{0}\" para aplicar.",
+                "Tags reset to the first 3 letters. Click \"{0}\" to apply.",
+                "태그를 팀 이름 앞 3글자로 되돌렸습니다. 적용하려면 \"{0}\"을(를) 누르세요.",
+                "前缀已恢复为战队名前 3 个字母。点击“{0}”以应用。" } },
+            { "st_reset_comp", new[] {
+                "Nomes padrão restaurados. Clique em \"{0}\" para aplicar.",
+                "Default names restored. Click \"{0}\" to apply.",
+                "기본 이름으로 되돌렸습니다. 적용하려면 \"{0}\"을(를) 누르세요.",
+                "已恢复默认名称。点击“{0}”以应用。" } },
+            { "bad_tags", new[] {
+                "Estas tags precisam ter de 1 a 3 caracteres, sem espaço:",
+                "These tags must be 1 to 3 characters, with no spaces:",
+                "다음 태그는 공백 없이 1~3자여야 합니다:",
+                "以下前缀必须为 1 到 3 个字符，且不含空格：" } },
+            { "bad_title", new[] { "Tag inválida", "Invalid tag", "잘못된 태그", "前缀无效" } },
+            { "st_saved", new[] {
+                "Salvo! Tags valem na próxima partida; campeonatos mudam quando o dia avançar no jogo.",
+                "Saved! Tags apply from the next match; competition names change when the in-game day advances.",
+                "저장했습니다! 태그는 다음 경기부터, 대회 이름은 게임 내 날짜가 넘어가면 적용됩니다.",
+                "已保存！前缀从下一场比赛开始生效；赛事名称会在游戏内日期推进后更新。" } },
+            { "save_error", new[] { "Não consegui salvar em {0}", "Could not save to {0}", "{0}에 저장하지 못했습니다", "无法保存到 {0}" } },
+            { "error_title", new[] { "Erro", "Error", "오류", "错误" } },
+            { "ai_notice", new[] {
+                "Código escrito pelo Claude Opus (IA)",
+                "Code written by Claude Opus (AI)",
+                "코드 작성: Claude Opus (AI)",
+                "代码由 Claude Opus (AI) 编写" } },
+        };
+
+        public static string S(string key)
+        {
+            string[] v;
+            if (!T.TryGetValue(key, out v)) return key;
+            int i = Array.IndexOf(Codes, Lang);
+            return v[i < 0 ? 1 : i];
+        }
+
+        public static string F(string key, params object[] args) { return string.Format(S(key), args); }
+
+        public static string Detect()
+        {
+            string two = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
+            return Array.IndexOf(Codes, two) >= 0 ? two : "en";
+        }
+    }
+
     class MainForm : Form
     {
         readonly DataGridView tagsGrid = new DataGridView();
         readonly DataGridView compGrid = new DataGridView();
         readonly TextBox search = new TextBox();
         readonly ComboBox mode = new ComboBox();
+        readonly ComboBox lang = new ComboBox();
         readonly Label status = new Label();
+
+        readonly TabPage tTags = new TabPage();
+        readonly TabPage tComp = new TabPage();
+        readonly Label searchLabel = new Label { AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+        readonly Button resetTags = new Button { AutoSize = true };
+        readonly Button resetComp = new Button { AutoSize = true };
+        readonly Label blankHint = new Label { AutoSize = true, Margin = new Padding(8, 8, 3, 3) };
+        readonly Button save = new Button { AutoSize = true };
+        readonly Button reload = new Button { AutoSize = true };
+        readonly Button openDir = new Button { AutoSize = true };
+        readonly Label modeLabel = new Label { AutoSize = true, Margin = new Padding(12, 9, 3, 3) };
+        readonly Label langLabel = new Label { AutoSize = true, Margin = new Padding(12, 9, 3, 3) };
+        readonly Label aiNotice = new Label { AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(12, 9, 3, 3) };
+
+        // Status atual guardado como função para ser retraduzido ao trocar o idioma.
+        Func<string> statusFn = delegate { return ""; };
 
         public MainForm()
         {
-            Text = "TFM2 Esports Names — Tags & Campeonatos";
-            Size = new Size(760, 640);
-            MinimumSize = new Size(560, 420);
+            var ini0 = Files.ReadIni();
+            string savedLang;
+            L.Lang = ini0.TryGetValue("lang", out savedLang) && Array.IndexOf(L.Codes, savedLang.ToLowerInvariant()) >= 0
+                ? savedLang.ToLowerInvariant() : L.Detect();
+
+            Size = new Size(860, 640);
+            MinimumSize = new Size(640, 420);
             StartPosition = FormStartPosition.CenterScreen;
             Font = new Font("Segoe UI", 9.5f);
 
             var tabs = new TabControl { Dock = DockStyle.Fill };
-            var tTags = new TabPage("Tags dos times");
-            var tComp = new TabPage("Campeonatos");
             tabs.TabPages.Add(tTags);
             tabs.TabPages.Add(tComp);
 
             // ---- aba tags
             var topTags = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4) };
-            topTags.Controls.Add(new Label { Text = "Buscar time:", AutoSize = true, Margin = new Padding(3, 8, 3, 3) });
+            topTags.Controls.Add(searchLabel);
             search.Width = 220;
             search.TextChanged += delegate { FilterTeams(); };
             topTags.Controls.Add(search);
-            var resetTags = new Button { Text = "Restaurar tags padrão", AutoSize = true };
             resetTags.Click += delegate { ResetTags(); };
             topTags.Controls.Add(resetTags);
 
             SetupGrid(tagsGrid);
-            tagsGrid.Columns.Add(Col("team", "Time", true, 60));
-            tagsGrid.Columns.Add(Col("tag", "TAG (1–3)", false, 15));
-            tagsGrid.Columns.Add(Col("preview", "Na partida fica", true, 25));
+            tagsGrid.Columns.Add(Col("team", true, 60));
+            tagsGrid.Columns.Add(Col("tag", false, 15));
+            tagsGrid.Columns.Add(Col("preview", true, 25));
             tagsGrid.CellValueChanged += TagChanged;
             tTags.Controls.Add(tagsGrid);
             tTags.Controls.Add(topTags);
 
             // ---- aba campeonatos
             var topComp = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 36, Padding = new Padding(4) };
-            var resetComp = new Button { Text = "Restaurar nomes padrão (LCK, LPL...)", AutoSize = true };
             resetComp.Click += delegate { ResetCompetitions(); };
             topComp.Controls.Add(resetComp);
-            topComp.Controls.Add(new Label { Text = "Deixe em branco para manter o nome original.", AutoSize = true, Margin = new Padding(8, 8, 3, 3) });
+            topComp.Controls.Add(blankHint);
 
             SetupGrid(compGrid);
-            compGrid.Columns.Add(Col("kind", "Tipo", true, 15));
-            compGrid.Columns.Add(Col("orig", "Nome no jogo", true, 40));
-            compGrid.Columns.Add(Col("new", "Novo nome", false, 45));
+            compGrid.Columns.Add(Col("kind", true, 15));
+            compGrid.Columns.Add(Col("orig", true, 40));
+            compGrid.Columns.Add(Col("new", false, 45));
             tComp.Controls.Add(compGrid);
             tComp.Controls.Add(topComp);
 
             // ---- rodapé
             var bottom = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 40, Padding = new Padding(4), FlowDirection = FlowDirection.LeftToRight };
-            var save = new Button { Text = "Salvar", AutoSize = true, Font = new Font(Font, FontStyle.Bold) };
+            save.Font = new Font(Font, FontStyle.Bold);
             save.Click += delegate { SaveAll(); };
-            var reload = new Button { Text = "Recarregar scan", AutoSize = true };
             reload.Click += delegate { LoadAll(); };
-            var openDir = new Button { Text = "Abrir pasta", AutoSize = true };
             openDir.Click += delegate { Directory.CreateDirectory(Files.Dir); System.Diagnostics.Process.Start(Files.Dir); };
             mode.DropDownStyle = ComboBoxStyle.DropDownList;
             mode.Items.AddRange(new object[] { "ui", "record", "off" });
             mode.Width = 80;
+            lang.DropDownStyle = ComboBoxStyle.DropDownList;
+            lang.Items.AddRange(L.Names);
+            lang.Width = 100;
+            lang.SelectedIndex = Array.IndexOf(L.Codes, L.Lang);
+            lang.SelectedIndexChanged += delegate
+            {
+                if (lang.SelectedIndex < 0) return;
+                L.Lang = L.Codes[lang.SelectedIndex];
+                ApplyTexts();
+            };
             bottom.Controls.Add(save);
             bottom.Controls.Add(reload);
             bottom.Controls.Add(openDir);
-            bottom.Controls.Add(new Label { Text = "Modo das tags:", AutoSize = true, Margin = new Padding(12, 9, 3, 3) });
+            bottom.Controls.Add(modeLabel);
             bottom.Controls.Add(mode);
+            bottom.Controls.Add(langLabel);
+            bottom.Controls.Add(lang);
+            bottom.Controls.Add(aiNotice);
 
             status.Dock = DockStyle.Bottom;
             status.Height = 24;
@@ -210,7 +335,51 @@ namespace TFM2NamesEditor
             Controls.Add(bottom);
             Controls.Add(status);
 
+            ApplyTexts();
             LoadAll();
+        }
+
+        void ApplyTexts()
+        {
+            Text = L.S("title");
+            tTags.Text = L.S("tab_tags");
+            tComp.Text = L.S("tab_comp");
+            searchLabel.Text = L.S("search");
+            resetTags.Text = L.S("reset_tags");
+            tagsGrid.Columns["team"].HeaderText = L.S("col_team");
+            tagsGrid.Columns["tag"].HeaderText = L.S("col_tag");
+            tagsGrid.Columns["preview"].HeaderText = L.S("col_preview");
+            resetComp.Text = L.S("reset_comp");
+            blankHint.Text = L.S("blank_hint");
+            compGrid.Columns["kind"].HeaderText = L.S("col_kind");
+            compGrid.Columns["orig"].HeaderText = L.S("col_orig");
+            compGrid.Columns["new"].HeaderText = L.S("col_new");
+            save.Text = L.S("save");
+            reload.Text = L.S("reload");
+            openDir.Text = L.S("open_dir");
+            modeLabel.Text = L.S("tag_mode");
+            langLabel.Text = L.S("language");
+            aiNotice.Text = L.S("ai_notice");
+            // Tipo (Liga/Torneio): o valor cru fica no Tag da célula.
+            foreach (DataGridViewRow row in compGrid.Rows)
+                row.Cells["kind"].Value = KindText(Convert.ToString(row.Cells["kind"].Tag));
+            foreach (DataGridViewRow row in tagsGrid.Rows)
+            {
+                string tag = Convert.ToString(row.Cells["tag"].Value).Trim();
+                if (!Rules.ValidTag(tag)) row.Cells["preview"].Value = L.S("invalid_preview");
+            }
+            status.Text = statusFn();
+        }
+
+        void SetStatus(Func<string> f)
+        {
+            statusFn = f;
+            status.Text = f();
+        }
+
+        static string KindText(string raw)
+        {
+            return raw == "League" || raw == "Tournament" ? L.S("kind_" + raw) : raw;
         }
 
         static void SetupGrid(DataGridView g)
@@ -224,9 +393,9 @@ namespace TFM2NamesEditor
             g.EditMode = DataGridViewEditMode.EditOnEnter;
         }
 
-        static DataGridViewTextBoxColumn Col(string name, string header, bool ro, int weight)
+        static DataGridViewTextBoxColumn Col(string name, bool ro, int weight)
         {
-            return new DataGridViewTextBoxColumn { Name = name, HeaderText = header, ReadOnly = ro, FillWeight = weight };
+            return new DataGridViewTextBoxColumn { Name = name, ReadOnly = ro, FillWeight = weight };
         }
 
         void LoadAll()
@@ -256,20 +425,21 @@ namespace TFM2NamesEditor
             {
                 string orig = r[2].Trim();
                 if (!seen.Add(Rules.NormKey(orig))) continue;
-                string kind = r[0] == "League" ? "Liga" : r[0] == "Tournament" ? "Torneio" : r[0];
                 string nw;
                 if (!savedComp.TryGetValue(Rules.NormKey(orig), out nw)) nw = Rules.DefaultCompetition(orig);
-                compGrid.Rows.Add(kind, orig, nw);
+                int i = compGrid.Rows.Add(KindText(r[0]), orig, nw);
+                compGrid.Rows[i].Cells["kind"].Tag = r[0];
             }
 
             var ini = Files.ReadIni();
             string m;
             mode.SelectedItem = ini.TryGetValue("tag_mode", out m) && mode.Items.Contains(m.ToLowerInvariant()) ? m.ToLowerInvariant() : "ui";
 
-            if (teams.Count == 0 && compGrid.Rows.Count == 0)
-                status.Text = "Nada escaneado ainda. Ative o mod, abra o jogo e carregue um save; depois clique em \"Recarregar scan\".";
+            int nTeams = teams.Count, nComp = compGrid.Rows.Count;
+            if (nTeams == 0 && nComp == 0)
+                SetStatus(delegate { return L.F("st_empty", L.S("reload")); });
             else
-                status.Text = string.Format("{0} times e {1} campeonatos encontrados no seu save.", teams.Count, compGrid.Rows.Count);
+                SetStatus(delegate { return L.F("st_found", nTeams, nComp); });
             FilterTeams();
         }
 
@@ -291,21 +461,21 @@ namespace TFM2NamesEditor
             bool ok = Rules.ValidTag(tag);
             cell.Style.BackColor = ok ? Color.White : Color.MistyRose;
             cell.Style.ForeColor = Color.Black;
-            tagsGrid.Rows[e.RowIndex].Cells["preview"].Value = ok ? tag + " Player" : "(tag inválida)";
+            tagsGrid.Rows[e.RowIndex].Cells["preview"].Value = ok ? tag + " Player" : L.S("invalid_preview");
         }
 
         void ResetTags()
         {
             foreach (DataGridViewRow row in tagsGrid.Rows)
                 row.Cells["tag"].Value = Rules.DefaultTag(Convert.ToString(row.Cells["team"].Value));
-            status.Text = "Tags voltaram para as 3 primeiras letras. Clique em Salvar para aplicar.";
+            SetStatus(delegate { return L.F("st_reset_tags", L.S("save")); });
         }
 
         void ResetCompetitions()
         {
             foreach (DataGridViewRow row in compGrid.Rows)
                 row.Cells["new"].Value = Rules.DefaultCompetition(Convert.ToString(row.Cells["orig"].Value));
-            status.Text = "Nomes padrão restaurados. Clique em Salvar para aplicar.";
+            SetStatus(delegate { return L.F("st_reset_comp", L.S("save")); });
         }
 
         void SaveAll()
@@ -324,8 +494,8 @@ namespace TFM2NamesEditor
             }
             if (bad.Count > 0)
             {
-                MessageBox.Show(this, "Estas tags precisam ter de 1 a 3 caracteres, sem espaço:\n\n" + string.Join("\n", bad.Take(15).ToArray()),
-                    "Tag inválida", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, L.S("bad_tags") + "\n\n" + string.Join("\n", bad.Take(15).ToArray()),
+                    L.S("bad_title"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
 
@@ -338,15 +508,20 @@ namespace TFM2NamesEditor
                 Files.WriteTsv("tags.tsv", "nome_do_time\tTAG  (gerado pelo TFM2NamesEditor)", tagRows);
                 Files.WriteTsv("competitions.tsv", "nome_original\tnome_novo  (vazio = manter)", compRows);
                 Directory.CreateDirectory(Files.Dir);
+                // Preserva probe_key se o usuário tiver mudado à mão.
+                var ini = Files.ReadIni();
+                string probe;
+                if (!ini.TryGetValue("probe_key", out probe) || probe.Length == 0) probe = "F9";
                 File.WriteAllText(Files.P("config.ini"),
-                    "# ui = troca o texto só na tela da partida | record = renomeia os atletas durante a partida | off\n" +
-                    "tag_mode=" + mode.SelectedItem + "\nprobe_key=F9\n", new UTF8Encoding(false));
+                    "# tag_mode: ui = troca o texto só no ban/pick e na partida | record = renomeia os atletas no ban/pick e na partida | off\n" +
+                    "# lang: pt | en | ko | zh (idioma do editor)\n" +
+                    "tag_mode=" + mode.SelectedItem + "\nprobe_key=" + probe + "\nlang=" + L.Lang + "\n", new UTF8Encoding(false));
                 foreach (DataGridViewRow row in tagsGrid.Rows) row.Cells["tag"].Style.ForeColor = Color.Black;
-                status.Text = "Salvo! Tags valem na próxima partida; campeonatos mudam quando o dia avançar no jogo.";
+                SetStatus(delegate { return L.S("st_saved"); });
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Não consegui salvar em " + Files.Dir + "\n\n" + ex.Message, "Erro", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, L.F("save_error", Files.Dir) + "\n\n" + ex.Message, L.S("error_title"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
     }

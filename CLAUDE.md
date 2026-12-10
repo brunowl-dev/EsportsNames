@@ -9,8 +9,8 @@ https://github.com/teamsamoyed/TeamfightManager2Mod (ler `docs/stable-api-refere
 1. **Tags de time nos nicks**: `CLD Player`. Vale para **todos os times**.
    - Tag padrão = 3 primeiras letras/dígitos do nome do time, maiúsculas (`CLAUDE` → `CLA`).
    - O jogador troca a tag no editor (1 a 3 caracteres).
-   - **Só dentro da partida.** Seleção de campeões (ban/pick), gerenciamento, elenco etc. ficam
-     com o nome normal.
+   - **Só na seleção de campeões (ban/pick) e na partida.** Gerenciamento, elenco, resultado etc.
+     ficam com o nome normal.
    - Tem que funcionar com **qualquer database**: o mod escaneia o save, não tem lista fixa.
 2. **Nomes de campeonatos**: KR DIV 1 → LCK, Masters → Mid-Season Invitational, Champions → Worlds,
    etc. (lista completa em `src/core.rs`, `DEFAULT_COMPETITIONS`; Challengers Eastern/Western
@@ -29,7 +29,8 @@ mod/tfm2_esports_names/      <- pasta do mod (nome = mod id)
   src/lib.rs                 <- tudo que chama a API do jogo
   TFM2NamesEditor.exe        <- copiado pelo editor/build.bat
 editor/
-  TFM2NamesEditor.cs         <- C# 5 (sem $"", sem ?.) — compila com o csc do Windows
+  TFM2NamesEditor.cs         <- C# 5 (sem $"", sem ?.) — compila com o csc do Windows.
+                                Interface em pt/en/ko/zh (classe `L`); textos novos vão nos 4.
   build.bat
 ```
 
@@ -47,38 +48,78 @@ Log do jogo: `%APPDATA%\TeamSamoyed\TeamfightManager2\data\log.log` (panics apar
   renomeia os atletas (guardando o original em `orig_ath_*`); `tags_off` restaura; `on_server_start`
   restaura sobras se o jogo fechou no meio.
 
-## Estado: RASCUNHO, nunca compilado contra o SDK real
+## Estado: compila contra o SDK real; falta testar no jogo
 
-O código foi escrito na nuvem só com a documentação. Foi checado contra um *stub* do SDK com as
-assinaturas inferidas, e `core.rs` tem 7 testes passando. **Primeira tarefa: compilar contra o SDK
-real e corrigir assinaturas.** Pontos marcados com `// VERIFICAR` em `lib.rs`:
+Compilado contra `mod-api-stable` do jogo 0.8.0 (ABI 13) em 2026-12-10: zero erros, zero avisos,
+7 testes passando. A DLL exporta `tfm2_mod_entry_stable`/`tfm2_mod_required_abi_level` e só importa
+DLLs do Windows. Toolchain: Rust stable **GNU** (`x86_64-pc-windows-gnu`), porque a máquina não tem
+o MSVC Build Tools. `mod.mod_info` ganhou `mod_type: native` e `contains_code: true` (do template).
 
-1. `set_extension` / `set_server_extension` — talvez recebam `Box`.
-2. Tipos de retorno de `athlete_name`, `team_name`, `record_get_string`, `save_get_string`
-   (podem ser `StrV1`/`&str`; o código usa `.to_string()` para tolerar).
-3. **Caminho do time dentro do registro do atleta** (ou lista de atletas dentro do time):
-   desconhecido. O código tenta `team`, `team_id`, `contract.team`, `contract.team_id` e depois
-   `athletes`/`roster`/... no time. Confirmar com a sonda.
-4. **Ban/pick fica dentro de `ClientSceneKindV1::Match`?** Se ficar, as tags vão aparecer no BP,
-   o que o autor NÃO quer. Achar na árvore de UI um nó que só existe no BP e pular a reescrita
-   enquanto ele existir/estiver visível.
-5. Os nomes de liga podem ser chaves i18n (`#asset/base/text/...?...`), não texto. `norm_key`
-   já tenta tratar isso; confirmar com a sonda e, se precisar, resolver o texto exibido.
-6. Os nomes acima das cabeças dos campeões (`Lv.8 Konseki`) podem ser desenhados pelo renderer,
-   não por labels de UI. Se o modo `ui` não pegar esses, testar o modo `record`
-   (`tag_mode=record` em `config.ini`) e ver se o jogo lê o nome atualizado na partida.
+Resolvidos pelo SDK real: `set_extension`/`set_server_extension` recebem `impl Trait` (sem `Box`);
+`athlete_name`, `team_name`, `record_get_string`, `save_get_string` devolvem `Option<String>`;
+caminhos de UI são ids unidos por ponto (`body.popup.close`), raiz = `""`.
+
+Confirmado pelo F9 no jogo (save com database customizada, 120 times, 1185 atletas):
+
+- **Time do atleta**: `contract.InContract.team_id` no registro `Athlete` (agente livre não tem).
+- **Cenas**: gerenciamento = `ClientSceneKindV1::Main`; ban/pick = `Match`; partida = `InGame`.
+  Tags ligadas só em `Match` e `InGame`.
+- **Labels com nomes**: BP `main.blue_picks.pick_slot_N.{wait,in_turn,done}.name`, popups
+  `...popup.header.name`; partida `ingame.{wide,center}_data.camera_buttons.<lane>.<side>_player.text`
+  (`"Lv.2 Sinatra (F1)"`), `ingame.strategy_info...`, `ingame.player_detail...`. Nomes podem ter
+  espaço no fim (`"Junhao "`).
+- **Times da partida na tela**: BP `main.bottom.{blue,red}_side.name`; partida
+  `ingame.header.{blue,red}_info.team_name`. O mod só marca atletas desses dois times (marcar os
+  1185 do save quebrou "Ei Nerd Esports" → "Ei Nerd FEN Esports", porque existe atleta "Esports")
+  e nunca reescreve um label cujo texto é nome de time.
+- **Desempenho**: varrer a árvore de UI (3–4 mil nós no BP/partida, várias chamadas FFI por nó)
+  trava o jogo, mesmo a cada 2 s. O mod NÃO varre mais: lê uma lista fixa de caminhos
+  (`fixed_name_paths` + `dynamic_name_paths` para os popups `view_detail_<id>`) todo frame.
+  Label novo com nome de jogador = achar no F9 e adicionar na lista. O `mod.log` tem uma linha
+  `perf:` a cada 10 s e o tempo de `elencos montados`.
+- **Campeonatos**: `League`/`Tournament` têm `name` (interno: `TACK`, `TACC2`, `Masters`…) e
+  `full_name` (chave i18n `#asset/base/text/ui?league.tack`, `...?tournament.masters`). **A tela
+  mostra `full_name`**, então o mod troca os dois (originais em `orig_comp_*` / `orig_full_*`).
+  Códigos: TAC + K/C/E/A/S/J (+`2` = 2ª divisão). A grade de ligas fica em `LeagueCompetition`
+  /`TournamentCompetition` (não têm nome).
+
+- **Modo `record` (renomear no save ao entrar no BP) NÃO funciona**: o jogo copia os nomes ao
+  montar a partida, antes do BP; BP, bonecos e kill não mudaram. E travou ~0,8 s (1104 escritas).
+- **Notificação de abate** (funcionando): `ingame.kills.kill_log` só tem imagens (sem nome). A
+  mensagem central `ingame.center_log.message.text` é a chave `match.log.kill` =
+  `"{Killer} has slain {Killed}!"`; os argumentos não aparecem no estado do nó. `KillWatcher`
+  (match hook, só leitura, só na simulação da tela via `sim_origin`) copia o kill log inteiro para
+  `KILLS` (o kill log do jogo é limitado: contar entradas congelava). **A simulação roda muito à
+  frente da tela** (relógio 4:11 com a simulação em 20:14: a partida é pré-calculada), então o
+  cliente escolhe o abate pelo relógio `ingame.header.game_time.value` (60 ticks/s) e monta o texto
+  com `player_detail.data.<rota>.<lado>_player.name`. `killer_team` 0 = azul (confirmado).
+- **Objetivos/torres**: chaves `match.log.blue_*`/`red_*` (`"<#cor>Blue Team<> has slain Serpen!"`,
+  `"...'s turret has been destroyed!"`): o trecho colorido vira o nome COMPLETO do time (pedido
+  do autor; nas kills de jogador é a tag).
+- **Chat da partida** (`ingame.chat_list`): o autor quer SEM tag.
+
+Ainda abertos:
+
+- Confirmar que a mensagem de kill montada aparece certa (nomes, lado, ícones no lugar).
+- **Nicks em cima dos bonecos**: desenhados pelo jogo a partir da cópia feita ao montar a partida.
+  Única via conhecida: renomear no save ANTES disso (experimental, arriscado: tag fora do BP/partida,
+  pode sujar notícias/histórico, e nomes ficam marcados se o mod for desativado no meio). O log agora
+  grava as trocas de cena (`cena: X -> Y`) e o F9 mostra o último registro de partida/replay, para
+  achar o ponto certo.
+- O editor mostra o nome interno (`TACK`) na coluna "Nome no jogo".
 
 ## Como testar (loop)
 
-1. Copiar `<pasta do jogo>\mod-sdk-stable\mod-api-stable` para `mod/mod-api-stable`.
-2. `cd mod/tfm2_esports_names && cargo test && cargo build --release`.
-3. Copiar `target/release/tfm2_esports_names.dll` + `mod.mod_info` (+ o exe) para
-   `<pasta do jogo>\mods\tfm2_esports_names\`. Ativar o mod no menu Mods.
-4. `editor\build.bat` gera o `TFM2NamesEditor.exe`.
-5. No jogo: carregar um save → apertar **F9** no gerenciamento, no ban/pick e na partida.
+1. `install.bat` (na raiz): copia o SDK do jogo para `mod/mod-api-stable` se faltar, roda
+   `cargo test` + `cargo build --release`, compila o editor e copia DLL + `mod.mod_info` + exe para
+   `<jogo>\mods\tfm2_esports_names\`. Pasta padrão do jogo:
+   `C:\Program Files (x86)\Steam\steamapps\common\Teamfight Manager2` (ou passe como argumento).
+   Cargo fica em `%USERPROFILE%\.cargo\bin` (pode não estar no PATH de shells antigos).
+2. Ativar o mod no menu Mods do jogo.
+3. No jogo: carregar um save → apertar **F9** no gerenciamento, no ban/pick e na partida.
    Cada F9 sobrescreve `%APPDATA%\TFM2EsportsNames\probe.txt` — copiar entre um e outro
-   (ex.: `probe_bp.txt`, `probe_match.txt`) e ler para resolver os itens 3–6.
-6. Publicar com `TFM2ModUploader.exe` (ele compila o Rust sozinho se achar o SDK).
+   (ex.: `probe_bp.txt`, `probe_match.txt`) e ler para resolver os itens abertos acima.
+4. Publicar com `TFM2ModUploader.exe` (ele compila o Rust sozinho se achar o SDK).
 
 ## Regras da API para não esquecer
 
