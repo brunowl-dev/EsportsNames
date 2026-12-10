@@ -1,10 +1,10 @@
 {
-  "name": "Esports Names | Tags & Ligas Reais",
+  "name": "Esports Names | Team Tags & Real Leagues",
   "author": "brunowl-dev",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "mod_type": "native",
   "contains_code": true,
-  "description": "Tags de time nos nicks na seleção de campeões e na partida (CLD Player) e nomes reais de campeonatos (LCK, LPL, CBLOL, MSI, Worlds...). Funciona com qualquer database: o mod escaneia o seu save. Para editar tags e nomes, abra TFM2NamesEditor.exe na pasta do mod (editor em português, English, 한국어 e 中文). Todo o código foi escrito pelo Claude Opus (IA da Anthropic).",
+  "description": "[EN] Team tags on player names in champion select and in the match (NERD Player), plus real league and tournament names (LCK, LPL, LEC, LCS, CBLOL, MSI, Worlds...). Works with any database. Edit tags and names with TFM2NamesEditor.exe in this mod's folder.\n[PT] Tags de time nos nicks na seleção de campeões e na partida, e nomes reais de campeonatos. Funciona com qualquer database. Edite tags e nomes no TFM2NamesEditor.exe, na pasta do mod.\n[KO] 밴픽과 경기 중 선수 이름 앞에 팀 태그를 붙이고, 리그·대회 이름을 실제 이름(LCK, MSI, 월즈...)으로 바꿉니다. 모든 데이터베이스에서 작동합니다. 모드 폴더의 TFM2NamesEditor.exe로 태그와 이름을 편집하세요.\n[ZH] 在禁选和比赛中为选手名字加上战队简称，并把联赛和赛事改为真实名称（LCK、LPL、MSI、全球总决赛...）。适用于任何数据库。用模组文件夹中的 TFM2NamesEditor.exe 编辑简称和名称。\nAll code was written by Claude Opus (Anthropic AI).",
   "last_updated": "2026-12-10",
   "dependencies": [
     {

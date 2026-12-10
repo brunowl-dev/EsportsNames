@@ -103,6 +103,12 @@ Confirmado pelo F9 no jogo (save com database customizada, 120 times, 1185 atlet
   caixas e o botão "Restaurar nomes originais" (= desmarca ligas + salva). Times/atletas nunca são
   gravados no save no modo `ui`, então não há o que restaurar deles.
 - **Chat da partida** (`ingame.chat_list`): o autor quer SEM tag.
+- **Nome na tela no editor**: o cliente grava `scan_competition_names.tsv` (tipo, id, nome interno,
+  `i18n(full_name original)`); o editor mostra esse nome e usa o interno (no `Tag` da célula) como
+  chave em `competitions.tsv`. Só o cliente tem `i18n`.
+- **Publicação**: no TFM2ModUploader, escolher a pasta INSTALADA (`<jogo>\mods\tfm2_esports_names`,
+  3 arquivos), não a pasta do código (tem `target/` com caminhos da máquina). Texto do Workshop em
+  `WORKSHOP.md`. Os binários foram conferidos: sem caminhos absolutos nem dados pessoais.
 
 Ainda abertos:
 
@@ -113,7 +119,6 @@ Ainda abertos:
   escalação, achando a partida de hoje em `MatchNormal/MatchPractice` por `date` + `team1/2.Normal`):
   BP/partida sem tag, e o gerenciamento mostrou as tags depois da partida até o dia virar.
   Checagem de sujeira: 0 ocorrências. O modo ficou no código mas fora do editor.
-- O editor mostra o nome interno (`TACK`) na coluna "Nome no jogo".
 
 ## Como testar (loop)
 

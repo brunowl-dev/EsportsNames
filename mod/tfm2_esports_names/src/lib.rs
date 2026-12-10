@@ -844,6 +844,41 @@ fn scan_teams(ctx: &mut StableClient<'_>) {
     if !rows.is_empty() {
         let _ = write_tsv(&data_dir().join("scan_teams.tsv"), "id\tnome_do_time  (gerado pelo mod)", &rows);
     }
+    scan_competition_names(ctx);
+}
+
+/// Nome que a tela mostra para cada liga/torneio ORIGINAL (o `full_name` é uma chave
+/// i18n, e só o cliente traduz). O editor mostra isso em vez do nome interno (TACK).
+fn scan_competition_names(ctx: &mut StableClient<'_>) {
+    let mut rows = vec![];
+    for (label, kind) in [("League", RecordKindV1::League), ("Tournament", RecordKindV1::Tournament)] {
+        for id in ctx.record_ids(kind) {
+            let internal = ctx
+                .save_get_string(&format!("{}{}_{}", KEY_ORIG_COMP, label, id))
+                .or_else(|| ctx.record_get_string(kind, id, "name"));
+            let Some(internal) = internal else { continue };
+            let full = ctx
+                .save_get_string(&format!("{}{}_{}", KEY_ORIG_FULL, label, id))
+                .or_else(|| ctx.record_get_string(kind, id, "full_name"))
+                .unwrap_or_default();
+            let shown = if full.starts_with('#') {
+                ctx.i18n(&full).or_else(|| ctx.i18n(full.trim_start_matches('#'))).unwrap_or_default()
+            } else {
+                full
+            };
+            let shown = shown.trim();
+            if !shown.is_empty() && !shown.starts_with('#') {
+                rows.push(vec![label.to_string(), id.to_string(), internal, shown.to_string()]);
+            }
+        }
+    }
+    if !rows.is_empty() {
+        let _ = write_tsv(
+            &data_dir().join("scan_competition_names.tsv"),
+            "tipo\tid\tnome_interno\tnome_na_tela  (gerado pelo mod)",
+            &rows,
+        );
+    }
 }
 
 // ================================================================ sonda (F9)

@@ -6,6 +6,7 @@
 // Lê o que o mod escaneou do save e grava os arquivos que o mod aplica:
 //   %APPDATA%\TFM2EsportsNames\scan_teams.tsv         (mod -> editor)
 //   %APPDATA%\TFM2EsportsNames\scan_competitions.tsv  (mod -> editor)
+//   %APPDATA%\TFM2EsportsNames\scan_competition_names.tsv (mod -> editor: nome na tela)
 //   %APPDATA%\TFM2EsportsNames\tags.tsv               (editor -> mod)
 //   %APPDATA%\TFM2EsportsNames\competitions.tsv       (editor -> mod)
 //   %APPDATA%\TFM2EsportsNames\config.ini             (editor -> mod)
@@ -441,6 +442,11 @@ namespace TFM2NamesEditor
                 if (r.Length >= 1) savedComp[Rules.NormKey(r[0])] = r.Length >= 2 ? r[1].Trim() : "";
 
             compGrid.Rows.Clear();
+            // Nome que a tela mostra (o mod traduz o full_name original); a chave
+            // continua sendo o nome interno (TACK), guardado no Tag da célula.
+            var shown = new Dictionary<string, string>();
+            foreach (var r in Files.ReadTsv("scan_competition_names.tsv").Where(r => r.Length >= 4))
+                shown[r[0].Trim() + "_" + r[1].Trim()] = r[3].Trim();
             var seen = new HashSet<string>();
             foreach (var r in Files.ReadTsv("scan_competitions.tsv").Where(r => r.Length >= 3))
             {
@@ -448,8 +454,12 @@ namespace TFM2NamesEditor
                 if (!seen.Add(Rules.NormKey(orig))) continue;
                 string nw;
                 if (!savedComp.TryGetValue(Rules.NormKey(orig), out nw)) nw = Rules.DefaultCompetition(orig);
-                int i = compGrid.Rows.Add(KindText(r[0]), orig, nw);
+                string display;
+                if (!shown.TryGetValue(r[0].Trim() + "_" + r[1].Trim(), out display) || display.Length == 0) display = orig;
+                int i = compGrid.Rows.Add(KindText(r[0]), display, nw);
                 compGrid.Rows[i].Cells["kind"].Tag = r[0];
+                compGrid.Rows[i].Cells["orig"].Tag = orig;
+                if (display != orig) compGrid.Rows[i].Cells["orig"].ToolTipText = orig;
             }
 
             var ini = Files.ReadIni();
@@ -500,7 +510,7 @@ namespace TFM2NamesEditor
         void ResetCompetitions()
         {
             foreach (DataGridViewRow row in compGrid.Rows)
-                row.Cells["new"].Value = Rules.DefaultCompetition(Convert.ToString(row.Cells["orig"].Value));
+                row.Cells["new"].Value = Rules.DefaultCompetition(Convert.ToString(row.Cells["orig"].Tag));
             SetStatus(delegate { return L.F("st_reset_comp", L.S("save")); });
         }
 
@@ -529,7 +539,7 @@ namespace TFM2NamesEditor
 
             var compRows = new List<string[]>();
             foreach (DataGridViewRow row in compGrid.Rows)
-                compRows.Add(new[] { Convert.ToString(row.Cells["orig"].Value), Convert.ToString(row.Cells["new"].Value).Trim() });
+                compRows.Add(new[] { Convert.ToString(row.Cells["orig"].Tag), Convert.ToString(row.Cells["new"].Value).Trim() });
 
             try
             {
