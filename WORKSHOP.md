@@ -1,5 +1,27 @@
 MOD FEITO POR UM BRASILEIRO!
 
+[b]Português[/b]
+Deixa o Teamfight Manager 2 com cara de transmissão de esports.
+
+[list]
+[*][b]Tags de time nos nicks[/b] na seleção de campeões e na partida: [i]NERD Player[/i]. Vale nos slots de pick, painéis de jogadores, estatísticas e no anúncio de abate ("NERD Player has slain FX Player!"). Mensagens de objetivos e torres mostram o nome completo do time.
+[*]Gerenciamento, elenco e resultados continuam com o nome normal.
+[*][b]Nomes reais de ligas e torneios[/b]: LCK, LPL, LEC, LCS, CBLOL, LCP, MSI, Worlds e outros.
+[*]Funciona com [b]qualquer database[/b]: o mod lê o seu save, sem lista fixa de times.
+[/list]
+
+[b]Editor[/b]: abra o [i]TFM2NamesEditor.exe[/i] na pasta do mod para trocar as tags (1 a 4 caracteres; padrão = 4 primeiras letras do time) e os nomes das ligas, ou desligar cada função. Carregue um save com o mod ativo uma vez para o editor enxergar os times. Em Português, English, 한국어 e 中文.
+
+[b]Desinstalar[/b]: no editor, clique em "Restaurar nomes originais", carregue o save com o mod ativo e salve; depois desative o mod. Nomes de jogadores e times nunca são gravados no save.
+
+Limitação: os nomes em cima dos bonecos no campo são desenhados pelo jogo a partir de uma cópia própria e ficam sem tag.
+
+[b]Salve para os devs da Team Samoyed:[/b] seria demais ter um [b]campo de tag do time nos atributos da database[/b] (ex.: "CLD" para "Claude Esports"), usado pelo próprio jogo nos nicks da seleção de campeões e da partida. Assim a tag apareceria também nos nicks em cima dos bonecos, que hoje um mod não consegue alcançar. Valeu pelo jogo e pelo suporte a mods!
+
+Todo o código foi escrito pelo Claude Opus (IA da Anthropic). Código-fonte: https://github.com/brunowl-dev/EsportsNames
+
+---
+
 [b]English[/b]
 Brings the esports broadcast feel to Teamfight Manager 2.
 
@@ -19,28 +41,6 @@ Known limitation: the names above the characters on the battlefield are drawn by
 [b]Shout-out to the Team Samoyed devs:[/b] it would be awesome to have a [b]team tag field in the team attributes of the database[/b] (e.g. "CLD" for "Claude Esports"), used by the game itself for player names in champion select and in the match. That way the tag would also show on the names above the characters, which a mod can't reach today. Thanks for the game and for the mod support!
 
 All code was written by Claude Opus (Anthropic AI). Source: https://github.com/brunowl-dev/EsportsNames
-
----
-
-[b]Português[/b]
-Deixa o Teamfight Manager 2 com cara de transmissão de esports.
-
-[list]
-[*][b]Tags de time nos nicks[/b] na seleção de campeões e na partida: [i]NERD Player[/i]. Vale nos slots de pick, painéis de jogadores, estatísticas e no anúncio de abate ("NERD Player has slain FX Player!"). Mensagens de objetivos e torres mostram o nome completo do time.
-[*]Gerenciamento, elenco e resultados continuam com o nome normal.
-[*][b]Nomes reais de ligas e torneios[/b]: LCK, LPL, LEC, LCS, CBLOL, LCP, MSI, Worlds e outros.
-[*]Funciona com [b]qualquer database[/b]: o mod lê o seu save, sem lista fixa de times.
-[/list]
-
-[b]Editor[/b]: abra o [i]TFM2NamesEditor.exe[/i] na pasta do mod para trocar as tags (1 a 4 caracteres; padrão = 4 primeiras letras do time) e os nomes das ligas, ou desligar cada função. Carregue um save com o mod ativo uma vez para o editor enxergar os times. Em Português, English, 한국어 e 中文.
-
-[b]Desinstalar[/b]: no editor, clique em "Restaurar nomes originais", carregue o save com o mod ativo e salve; depois desative o mod. Nomes de jogadores e times nunca são gravados no save.
-
-Limitação: os nomes em cima dos bonecos no campo são desenhados pelo jogo a partir de uma cópia própria e ficam sem tag.
-
-[b]Salve para os devs da Team Samoyed:[/b] seria demais ter um [b]campo de tag do time nos atributos da database[/b] (ex.: "CLD" para "Claude Esports"), usado pelo próprio jogo nos nicks da seleção de campeões e da partida. Assim a tag apareceria também nos nicks em cima dos bonecos, que hoje um mod não consegue alcançar. Valeu pelo jogo e pelo suporte a mods!
-
-Todo o código foi escrito pelo Claude Opus (IA da Anthropic).
 
 ---
 
